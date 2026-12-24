@@ -24,9 +24,11 @@ canvas{display:block}
 #labels button:hover,#labels button:focus-visible{background:#ffd966}
 #labels span{color:#fff;text-shadow:0 0 4px #000}
 #vr{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:none;font-size:16px;padding:10px 20px;border:0;border-radius:8px;background:#ffd966;font-weight:bold;cursor:pointer;white-space:nowrap}
-#tilt{position:fixed;right:12px;top:100px;display:none;font-size:13px;padding:8px 12px;border:0;border-radius:8px;background:#fff;cursor:pointer}
+#lamp{position:fixed;right:12px;top:100px;display:none;font-size:13px;padding:8px 12px;border:0;border-radius:8px;background:#fff;cursor:pointer}
+#lamp.lit{background:#ffd966;font-weight:bold}
+#tilt{position:fixed;right:12px;top:142px;display:none;font-size:13px;padding:8px 12px;border:0;border-radius:8px;background:#fff;cursor:pointer}
 #tilt[aria-pressed=true]{background:#ffd966;font-weight:bold}
-body.map #pad,body.map #help,body.map #tilt{display:none !important}
+body.map #pad,body.map #help,body.map #tilt,body.map #lamp{display:none !important}
 body.map #lot{top:56px}
 #mini{position:fixed;right:12px;bottom:12px;padding:6px;display:none}
 #mini canvas{display:block;width:clamp(130px,24vw,240px);height:auto;border-radius:4px}
@@ -41,6 +43,7 @@ body.map #mini{display:none !important}
 <button id="view">番地メニュー</button>
 <div id="labels"></div>
 <button id="vr">VRで見る</button>
+<button id="lamp">照明：自動</button>
 <button id="tilt" aria-pressed="false">向きで見る：オフ</button>
 <details id="sunbox" class="panel">
 <summary id="sunsum">☀ 時間帯</summary>
@@ -50,11 +53,6 @@ body.map #mini{display:none !important}
 <option value="0">春分・秋分</option>
 <option value="23.44">夏至</option>
 <option value="-23.44">冬至</option>
-</select>
-<select id="lamp" aria-label="室内の照明">
-<option value="auto">照明：時間で自動</option>
-<option value="on">照明：つける</option>
-<option value="off">照明：消す</option>
 </select>
 </details>
 <div id="mini" class="panel"><canvas></canvas><div></div></div>
@@ -219,9 +217,9 @@ function tryMove(dx, dz) {
 
 // 開閉できる扉。houses.json の doors に部品名を書く
 //   開き戸: hinge "min"/"max" は蝶番のある端、swing は開く向きと角度（省略すると、開ける人から離れる向き）
-//   引き戸: slide は扉の幅方向にずらす距離（m、符号が向き）
+//   引き戸・窓: slide は幅方向にずらす距離（m、符号が向き）。pair は引違いの相手で、片方を開けると相手は閉まる
 const doors = [];
-function setupDoor(model, {part, hinge = 'min', swing, slide}) {
+function setupDoor(model, {part, hinge = 'min', swing, slide, pair}) {
   const leaf = model.getObjectByName(part);
   if (!leaf) return false;
   model.updateMatrixWorld(true);
@@ -234,7 +232,7 @@ function setupDoor(model, {part, hinge = 'min', swing, slide}) {
   model.add(pivot);
   pivot.updateMatrixWorld(true);
   pivot.attach(leaf);
-  const door = {pivot, leaf, axis, slide, swing, home: pivot.position[axis], open: false, at: 0, to: 0};
+  const door = {pivot, leaf, axis, slide, swing, pair, home: pivot.position[axis], open: false, at: 0, to: 0};
   leaf.traverse(o => o.userData.door = door);
   doors.push(door);
   return true;
@@ -242,6 +240,8 @@ function setupDoor(model, {part, hinge = 'min', swing, slide}) {
 function toggleDoor(d) {
   d.open = !d.open;
   if (!d.open) { d.to = 0; return; }
+  const other = d.pair && doors.find(o => o.leaf.parent && o.leaf.name === d.pair && o.pivot.parent === d.pivot.parent);
+  if (other) { other.open = false; other.to = 0; }
   if (d.slide) { d.to = d.slide; return; }
   if (d.swing !== undefined) { d.to = -THREE.MathUtils.degToRad(d.swing); return; }
   const p = d.pivot.getWorldPosition(new THREE.Vector3());
@@ -273,11 +273,22 @@ function moveDoors(dt) {
 
 // 室内の照明。「自動」は太陽が低い時間だけ点ける
 const lamps = [], glows = [];
+const LAMP_MODES = {auto: '自動', on: '点灯', off: '消灯'};
+let lampMode = 'auto';
+// ボタンは 自動 → 点灯 → 消灯 の順。今の見た目が変わる側へ先に進む
+function cycleLamps() {
+  const lit = lamps[0]?.visible;
+  lampMode = lampMode === 'auto' ? (lit ? 'off' : 'on') : lampMode === (lit ? 'on' : 'off') ? (lit ? 'off' : 'on') : 'auto';
+  updateLamps();
+}
 function updateLamps() {
-  const mode = $('lamp').value;
+  const mode = lampMode;
   const on = mode === 'on' || (mode === 'auto' && THREE.MathUtils.radToDeg(Math.asin(sunDir.y)) < 10);
   for (const l of lamps) l.visible = on;
   for (const m of glows) m.emissiveIntensity = on ? 2 : 0;
+  $('lamp').textContent = '照明：' + LAMP_MODES[mode] + (mode === 'auto' ? (on ? '（点灯中）' : '（消灯中）') : '');
+  $('lamp').classList.toggle('lit', on);
+  $('lamp').style.display = lamps.length ? 'block' : 'none';
 }
 
 // houses/houses.json に書いた家を、指定した区画の中央に建てる
@@ -375,7 +386,7 @@ function toggleView() {
 }
 $('view').onclick = toggleView;
 $('hour').oninput = $('season').onchange = () => { if (ready) updateSun(); };
-$('lamp').onchange = updateLamps;
+$('lamp').onclick = () => { cycleLamps(); $('lamp').blur(); };
 $('pref').onchange = () => {
   try { localStorage.setItem('pref', $('pref').selectedOptions[0].text); } catch {}
   if (ready) updateSun();
@@ -495,7 +506,7 @@ const keys = new Set();
 addEventListener('keydown', e => {
   if (e.code === 'KeyV' && !e.repeat) toggleView();
   if (e.code === 'KeyE' && !e.repeat && !overhead) useDoor();
-  if (e.code === 'KeyL' && !e.repeat) { $('lamp').value = lamps[0]?.visible ? 'off' : 'on'; updateLamps(); }
+  if (e.code === 'KeyL' && !e.repeat) cycleLamps();
   if (e.code.startsWith('Arrow')) e.preventDefault();
   keys.add(e.code);
 });
@@ -615,7 +626,7 @@ renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local');
 renderer.xr.setFramebufferScaleFactor(0.8);   // 少し粗くして軽くする
 const lastHead = new THREE.Vector3();
-let headReady = false, turned = false;
+let headReady = false, turned = false, pressedA = false;
 const thinned = [];
 const controllers = [0, 1].map(i => {
   const c = renderer.xr.getController(i);
@@ -656,6 +667,9 @@ function moveVR(dt) {
       tryMove((d.x * f - d.z * r) * speed, 0);
       tryMove(0, (d.z * f + d.x * r) * speed);
     } else if (src.handedness === 'right') {
+      const down = !!src.gamepad.buttons[4]?.pressed;
+      if (down && !pressedA) cycleLamps();
+      pressedA = down;
       // 右スティック：30度ずつ向きを変える（酔いにくい）
       if (Math.abs(a[2]) < 0.4) turned = false;
       else if (!turned && Math.abs(a[2]) > 0.7) { turned = true; yaw -= Math.sign(a[2]) * Math.PI / 6; }
@@ -718,7 +732,7 @@ renderer.setAnimationLoop(() => {
   camera.getWorldPosition(sunDisc.position).addScaledVector(sunDir, 600);
   renderer.render(scene, overhead ? top : camera);
 });
-window.__walk = {getView: () => [yaw, pitch], enterVR, renderer, camera, pos, keys, doors, useDoor, toggleDoor, lamps, sunDir, updateSun, goToLot, lots, scene, setYaw: v => yaw = v};
+window.__walk = {cycleLamps, getView: () => [yaw, pitch], enterVR, renderer, camera, pos, keys, doors, useDoor, toggleDoor, lamps, sunDir, updateSun, goToLot, lots, scene, setYaw: v => yaw = v};
 </script>
 </body>
 </html>
