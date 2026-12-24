@@ -11,18 +11,19 @@ canvas{display:block}
 #lot{top:12px;left:50%;transform:translateX(-50%);font-size:18px;display:none;white-space:nowrap}
 #help{left:12px;top:12px;line-height:1.6}
 #view{position:fixed;right:12px;top:12px;font-size:14px;padding:8px 14px;border:0;border-radius:8px;background:#fff;cursor:pointer}
-#stick{position:fixed;right:24px;bottom:24px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.3);border:2px solid #fff;display:none}
-#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#fff}
+#pad{position:fixed;left:16px;bottom:16px;width:140px;height:140px;opacity:.6;cursor:pointer;touch-action:none;-webkit-touch-callout:none}
+#pad svg{display:block;width:100%;height:100%;pointer-events:none}
+#pad .arrow{fill:#c9ccd1}
+#pad .arrow.on{fill:#ffd966}
 #labels{position:fixed;inset:0;pointer-events:none;display:none}
 #labels>*{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-weight:bold;color:#14283c}
 #labels button{pointer-events:auto;cursor:pointer;border:1px solid #14283c55;border-radius:6px;background:#fffd;padding:clamp(1px,.5vw,6px) clamp(2px,.7vw,9px);font-size:clamp(10px,1.5vw,16px)}
 #labels button:hover,#labels button:focus-visible{background:#ffd966}
 #labels span{color:#fff;text-shadow:0 0 4px #000}
-@media (pointer:coarse){#stick{display:block}}
-body.map #stick,body.map #help{display:none}
+body.map #pad,body.map #help{display:none}
 body.map #lot{top:56px}
-#mini{position:fixed;left:12px;bottom:12px;padding:6px;display:none}
-#mini canvas{display:block;width:clamp(150px,24vw,240px);height:auto;border-radius:4px}
+#mini{position:fixed;right:12px;bottom:12px;padding:6px;display:none}
+#mini canvas{display:block;width:clamp(130px,24vw,240px);height:auto;border-radius:4px}
 #mini div{text-align:center;margin-top:4px;font-variant-numeric:tabular-nums}
 body.map #mini{display:none !important}
 @media (max-width:600px){#help{top:58px;max-width:60%;font-size:11px}}
@@ -34,7 +35,16 @@ body.map #mini{display:none !important}
 <button id="view">番地メニュー</button>
 <div id="labels"></div>
 <div id="mini" class="panel"><canvas></canvas><div></div></div>
-<div id="stick"><div id="knob"></div></div>
+<div id="pad" role="group" aria-label="移動キー">
+<svg viewBox="0 0 100 100">
+<circle cx="50" cy="50" r="48" fill="#2b2d31" stroke="#fff" stroke-width="1.5"/>
+<path fill="#4a4d53" d="M37 8h26v29h29v26H63v29H37V63H8V37h29z"/>
+<path class="arrow" data-dir="up" d="M50 14l9 14H41z"/>
+<path class="arrow" data-dir="down" d="M50 86l-9-14h18z"/>
+<path class="arrow" data-dir="left" d="M14 50l14-9v18z"/>
+<path class="arrow" data-dir="right" d="M86 50l-14 9V41z"/>
+</svg>
+</div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -154,8 +164,8 @@ new GLTFLoader().load('town.glb', gltf => {
   buildMini();
   $('mini').style.display = 'block';
   $('help').innerHTML = touch
-    ? '右の丸：移動<br>画面をドラッグ：見回す'
-    : 'WASD / 矢印：移動（Shiftで走る）<br>クリック：マウスで見回す（Escで解除）<br>ドラッグでも見回せます　V：番地メニュー';
+    ? '左下の方向キー：移動<br>画面をドラッグ：見回す'
+    : '方向キー / WASD：移動（Shiftで走る）<br>クリック：マウスで見回す（Escで解除）<br>ドラッグでも見回せます　V：番地メニュー';
   ready = true;
   placeHouses().catch(e => [`houses.json を読み込めません: ${e.message}`]).then(problems => {
     for (const p of problems) $('help').append(document.createElement('br'), '⚠ ' + p);
@@ -167,7 +177,7 @@ function toggleView() {
   $('view').textContent = overhead ? '歩く' : '番地メニュー';
   document.body.classList.toggle('map', overhead);
   $('labels').style.display = overhead ? 'block' : 'none';
-  if (overhead) { stick.x = stick.y = 0; layoutMap(); }
+  if (overhead) { releasePad(); layoutMap(); }
   $('view').blur();
   if (overhead && document.pointerLockElement) document.exitPointerLock();
 }
@@ -316,20 +326,27 @@ cv.addEventListener('pointerup', e => {
 });
 cv.addEventListener('pointercancel', () => drag = null);
 
+// 方向キー：押した位置で8方向。指をずらすと向きが変わる
+const pad = $('pad');
 const stick = {id: null, x: 0, y: 0};
-function moveStick(e) {
-  const r = $('stick').getBoundingClientRect();
-  let x = (e.clientX - r.left - r.width / 2) / 50, y = (e.clientY - r.top - r.height / 2) / 50;
-  const l = Math.hypot(x, y);
-  if (l > 1) { x /= l; y /= l; }
+function setPad(x, y) {
   stick.x = x; stick.y = y;
-  $('knob').style.transform = `translate(${x * 35}px,${y * 35}px)`;
+  const on = {up: y < 0, down: y > 0, left: x < 0, right: x > 0};
+  for (const a of pad.querySelectorAll('.arrow')) a.classList.toggle('on', on[a.dataset.dir]);
 }
-$('stick').addEventListener('pointerdown', e => { stick.id = e.pointerId; $('stick').setPointerCapture(e.pointerId); moveStick(e); });
-$('stick').addEventListener('pointermove', e => { if (e.pointerId === stick.id) moveStick(e); });
-for (const t of ['pointerup', 'pointercancel']) $('stick').addEventListener(t, () => {
-  stick.id = null; stick.x = stick.y = 0; $('knob').style.transform = '';
-});
+function pressPad(e) {
+  const r = pad.getBoundingClientRect();
+  const x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
+  const l = Math.hypot(x, y);
+  if (l < r.width * 0.08) return setPad(0, 0);
+  setPad(Math.abs(x) > l * 0.38 ? Math.sign(x) : 0, Math.abs(y) > l * 0.38 ? Math.sign(y) : 0);
+}
+function releasePad() { stick.id = null; setPad(0, 0); }
+pad.addEventListener('pointerdown', e => { e.preventDefault(); stick.id = e.pointerId; pad.setPointerCapture(e.pointerId); pressPad(e); });
+pad.addEventListener('pointermove', e => { if (e.pointerId === stick.id) pressPad(e); });
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(t, releasePad);
+addEventListener('blur', releasePad);
+pad.addEventListener('contextmenu', e => e.preventDefault());
 
 addEventListener('resize', () => {
   for (const c of [camera, top]) { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); }
