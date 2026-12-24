@@ -66,7 +66,7 @@ import {computeBoundsTree, acceleratedRaycast} from 'three-mesh-bvh';
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;   // 当たり判定を速くする
 
-const EYE = 1.5, STEP = 0.6, RADIUS = 0.4;
+const EYE = 1.5, STEP = 0.6, RADIUS = 0.3;
 const $ = id => document.getElementById(id);
 const touch = matchMedia('(pointer:coarse)').matches;
 
@@ -206,6 +206,42 @@ function tryMove(dx, dz) {
   pos.set(x, y, z);
 }
 
+// 開閉できる扉。houses.json の doors に部品名を書く（蝶番は左端、swing は開く角度）
+const doors = [];
+function setupDoor(model, {part, swing = 90}) {
+  const leaf = model.getObjectByName(part);
+  if (!leaf) return false;
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(leaf);
+  const pivot = new THREE.Group();
+  pivot.position.set(box.min.x, box.min.y, (box.min.z + box.max.z) / 2);
+  model.add(pivot);
+  pivot.updateMatrixWorld(true);
+  pivot.attach(leaf);
+  const door = {pivot, open: false, angle: 0, max: -THREE.MathUtils.degToRad(swing)};
+  leaf.traverse(o => o.userData.door = door);
+  doors.push(door);
+  return true;
+}
+// 画面の位置（-1〜1）の先にある扉を、3m以内なら開け閉めする
+function useDoor(x = 0, y = 0) {
+  ray.setFromCamera(new THREE.Vector2(x, y), camera);
+  ray.far = 3;
+  const door = ray.intersectObjects(solids, false)[0]?.object.userData.door;
+  if (door) door.open = !door.open;
+  return !!door;
+}
+function moveDoors(dt) {
+  for (const d of doors) {
+    const to = d.open ? d.max : 0;
+    if (d.angle === to) continue;
+    d.angle = THREE.MathUtils.clamp(to, d.angle - 2.2 * dt, d.angle + 2.2 * dt);
+    d.pivot.rotation.y = d.angle;
+    d.pivot.updateMatrixWorld(true);
+    renderer.shadowMap.needsUpdate = true;
+  }
+}
+
 // houses/houses.json に書いた家を、指定した区画の中央に建てる
 // 例: [{"lot":"A3","file":"A3.glb","turn":180}]  turn は上から見て時計回りの角度
 async function placeHouses() {
@@ -217,6 +253,7 @@ async function placeHouses() {
     if (!lot) { problems.push(`区画 ${h.lot} はありません`); continue; }
     try {
       const model = (await new GLTFLoader().loadAsync('houses/' + h.file)).scene;
+      for (const d of h.doors || []) if (!setupDoor(model, d)) problems.push(`区画 ${h.lot}：扉 ${d.part} がありません`);
       const house = new THREE.Group();
       house.add(model);
       house.rotation.y = -THREE.MathUtils.degToRad(h.turn || 0);
@@ -228,7 +265,7 @@ async function placeHouses() {
       house.position.set(to.x - c.x, lot.box.max.y - box.min.y, to.z - c.z);
       scene.add(house);
       house.updateMatrixWorld(true);
-      house.traverse(o => { if (o.isMesh) { o.material.side = THREE.DoubleSide; o.castShadow = o.receiveShadow = true; solids.push(o); } });
+      house.traverse(o => { if (o.isMesh) { o.material.side = THREE.DoubleSide; o.castShadow = o.receiveShadow = true; o.geometry.computeBoundsTree(); solids.push(o); } });
       renderer.shadowMap.needsUpdate = true;
       const lotSize = lot.box.getSize(new THREE.Vector3());
       if (size.x > lotSize.x + 0.1 || size.z > lotSize.z + 0.1)
@@ -410,6 +447,7 @@ function goToLot(lot) {
 const keys = new Set();
 addEventListener('keydown', e => {
   if (e.code === 'KeyV' && !e.repeat) toggleView();
+  if (e.code === 'KeyE' && !e.repeat && !overhead) useDoor();
   if (e.code.startsWith('Arrow')) e.preventDefault();
   keys.add(e.code);
 });
@@ -435,8 +473,11 @@ cv.addEventListener('pointermove', e => {
   look(dx, dy, 0.005);
 });
 cv.addEventListener('pointerup', e => {
-  if (drag && drag.moved < 5 && e.pointerType === 'mouse' && !overhead && !document.pointerLockElement)
-    cv.requestPointerLock()?.catch?.(() => {});
+  if (drag && drag.moved < 8 && !overhead) {
+    const locked = document.pointerLockElement === cv;
+    const used = locked ? useDoor() : useDoor(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
+    if (!used && !locked && e.pointerType === 'mouse') cv.requestPointerLock()?.catch?.(() => {});
+  }
   drag = null;
 });
 cv.addEventListener('pointercancel', () => drag = null);
@@ -485,6 +526,7 @@ renderer.setAnimationLoop(() => {
   }
   camera.position.set(pos.x, pos.y + EYE, pos.z);
   camera.rotation.set(pitch, yaw, 0);
+  moveDoors(dt);
   const lot = lots.find(l => pos.x >= l.box.min.x && pos.x <= l.box.max.x && pos.z >= l.box.min.z && pos.z <= l.box.max.z);
   $('lot').style.display = lot || overhead ? 'block' : 'none';
   if (overhead) $('lot').textContent = '番地を選んでください';
@@ -495,7 +537,7 @@ renderer.setAnimationLoop(() => {
   sunDisc.position.copy(camera.position).addScaledVector(sunDir, 600);
   renderer.render(scene, overhead ? top : camera);
 });
-window.__walk = {pos, keys, sunDir, updateSun, goToLot, lots, scene, setYaw: v => yaw = v};
+window.__walk = {pos, keys, doors, useDoor, sunDir, updateSun, goToLot, lots, scene, setYaw: v => yaw = v};
 </script>
 </body>
 </html>
