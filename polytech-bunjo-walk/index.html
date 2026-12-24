@@ -83,6 +83,39 @@ function tryMove(dx, dz) {
   pos.set(x, y, z);
 }
 
+// houses/houses.json に書いた家を、指定した区画の中央に建てる
+// 例: [{"lot":"A3","file":"A3.glb","turn":180}]  turn は上から見て時計回りの角度
+async function placeHouses() {
+  const res = await fetch('houses/houses.json', {cache: 'no-cache'});
+  if (!res.ok) return [];
+  const problems = [];
+  for (const h of await res.json()) {
+    const lot = lots.find(l => l.name === h.lot);
+    if (!lot) { problems.push(`区画 ${h.lot} はありません`); continue; }
+    try {
+      const model = (await new GLTFLoader().loadAsync('houses/' + h.file)).scene;
+      const house = new THREE.Group();
+      house.add(model);
+      house.rotation.y = -THREE.MathUtils.degToRad(h.turn || 0);
+      house.scale.setScalar(h.scale || 1);
+      house.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(house);
+      const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+      const to = lot.box.getCenter(new THREE.Vector3());
+      house.position.set(to.x - c.x, lot.box.max.y - box.min.y, to.z - c.z);
+      scene.add(house);
+      house.updateMatrixWorld(true);
+      house.traverse(o => { if (o.isMesh) { o.material.side = THREE.DoubleSide; solids.push(o); } });
+      const lotSize = lot.box.getSize(new THREE.Vector3());
+      if (size.x > lotSize.x + 0.1 || size.z > lotSize.z + 0.1)
+        problems.push(`区画 ${h.lot}：家（${size.x.toFixed(1)}×${size.z.toFixed(1)}m）がはみ出しています`);
+    } catch (e) {
+      problems.push(`区画 ${h.lot}：${h.file} を読み込めません`);
+    }
+  }
+  return problems;
+}
+
 new GLTFLoader().load('town.glb', gltf => {
   scene.add(gltf.scene);
   gltf.scene.updateMatrixWorld(true);
@@ -104,6 +137,9 @@ new GLTFLoader().load('town.glb', gltf => {
     ? '左の丸：移動<br>画面をドラッグ：見回す'
     : 'WASD / 矢印：移動（Shiftで走る）<br>クリック：マウスで見回す（Escで解除）<br>ドラッグでも見回せます　V：上から見る';
   ready = true;
+  placeHouses().catch(e => [`houses.json を読み込めません: ${e.message}`]).then(problems => {
+    for (const p of problems) $('help').append(document.createElement('br'), '⚠ ' + p);
+  });
 }, undefined, err => { $('help').textContent = 'モデルを読み込めませんでした: ' + err.message; });
 
 function toggleView() {
@@ -189,7 +225,7 @@ renderer.setAnimationLoop(() => {
   scene.fog.far = overhead ? 900 : 450;
   renderer.render(scene, overhead ? top : camera);
 });
-window.__walk = {pos, keys, setYaw: v => yaw = v};
+window.__walk = {pos, keys, lots, scene, setYaw: v => yaw = v};
 </script>
 </body>
 </html>
