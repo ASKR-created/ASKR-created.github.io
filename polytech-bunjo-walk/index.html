@@ -8,19 +8,27 @@
 html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{display:block}
 .panel{position:fixed;background:rgba(0,0,0,.55);color:#fff;border-radius:8px;padding:8px 12px;font-size:13px}
-#lot{top:12px;left:50%;transform:translateX(-50%);font-size:18px;display:none}
+#lot{top:12px;left:50%;transform:translateX(-50%);font-size:18px;display:none;white-space:nowrap}
 #help{left:12px;top:12px;line-height:1.6}
 #view{position:fixed;right:12px;top:12px;font-size:14px;padding:8px 14px;border:0;border-radius:8px;background:#fff;cursor:pointer}
 #stick{position:fixed;left:24px;bottom:24px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.3);border:2px solid #fff;display:none}
 #knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#fff}
+#labels{position:fixed;inset:0;pointer-events:none;display:none}
+#labels>*{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-weight:bold;color:#14283c}
+#labels button{pointer-events:auto;cursor:pointer;border:1px solid #14283c55;border-radius:6px;background:#fffd;padding:clamp(1px,.5vw,6px) clamp(2px,.7vw,9px);font-size:clamp(10px,1.5vw,16px)}
+#labels button:hover,#labels button:focus-visible{background:#ffd966}
+#labels span{color:#fff;text-shadow:0 0 4px #000}
 @media (pointer:coarse){#stick{display:block}}
+body.map #stick,body.map #help{display:none}
+body.map #lot{top:56px}
 @media (max-width:600px){#help{top:auto;bottom:12px;left:auto;right:12px;max-width:45%;font-size:11px}}
 </style>
 </head>
 <body>
 <div id="help" class="panel">読み込み中…</div>
 <div id="lot" class="panel"></div>
-<button id="view">上から見る</button>
+<button id="view">番地メニュー</button>
+<div id="labels"></div>
 <div id="stick"><div id="knob"></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
@@ -130,12 +138,10 @@ new GLTFLoader().load('town.glb', gltf => {
   });
   bounds.setFromObject(gltf.scene);
   pos.y = groundAt(pos.x, pos.z, 3) ?? 0;
-  const c = bounds.getCenter(new THREE.Vector3());
-  top.position.set(c.x, 190, c.z + 110);
-  top.lookAt(c.x, 0, c.z + 8);
+  buildMenu([...water][0]);
   $('help').innerHTML = touch
     ? '左の丸：移動<br>画面をドラッグ：見回す'
-    : 'WASD / 矢印：移動（Shiftで走る）<br>クリック：マウスで見回す（Escで解除）<br>ドラッグでも見回せます　V：上から見る';
+    : 'WASD / 矢印：移動（Shiftで走る）<br>クリック：マウスで見回す（Escで解除）<br>ドラッグでも見回せます　V：番地メニュー';
   ready = true;
   placeHouses().catch(e => [`houses.json を読み込めません: ${e.message}`]).then(problems => {
     for (const p of problems) $('help').append(document.createElement('br'), '⚠ ' + p);
@@ -144,11 +150,65 @@ new GLTFLoader().load('town.glb', gltf => {
 
 function toggleView() {
   overhead = !overhead;
-  $('view').textContent = overhead ? '歩く' : '上から見る';
+  $('view').textContent = overhead ? '歩く' : '番地メニュー';
+  document.body.classList.toggle('map', overhead);
+  $('labels').style.display = overhead ? 'block' : 'none';
+  if (overhead) { stick.x = stick.y = 0; layoutMap(); }
   $('view').blur();
   if (overhead && document.pointerLockElement) document.exitPointerLock();
 }
 $('view').onclick = toggleView;
+
+// 上から見た地図：区画全体が画面に収まる高さにカメラを置き、番地ボタンを重ねる
+const labels = [];
+const lotArea = () => lots.reduce((b, l) => b.union(l.box), new THREE.Box3());
+function addLabel(tag, text, point) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  $('labels').append(el);
+  labels.push({el, point});
+  return el;
+}
+function buildMenu(river) {
+  for (const lot of [...lots].sort((a, b) => a.name.localeCompare(b.name, 'en', {numeric: true}))) {
+    addLabel('button', lot.name, lot.box.getCenter(new THREE.Vector3())).onclick = () => goToLot(lot);
+  }
+  const area = lotArea(), mid = area.getCenter(new THREE.Vector3());
+  if (river) addLabel('span', '川', new THREE.Box3().setFromObject(river).getCenter(new THREE.Vector3()).setZ(mid.z));
+  addLabel('span', '▲ 北', new THREE.Vector3(mid.x, 0, area.min.z - 14));
+}
+function layoutMap() {
+  const area = lotArea();
+  const c = area.getCenter(new THREE.Vector3()), size = area.getSize(new THREE.Vector3());
+  const t = Math.tan(THREE.MathUtils.degToRad(top.fov / 2));
+  const d = Math.max((size.x / 2 + 20) / (t * top.aspect), (size.z / 2 + 30) / t);
+  top.position.set(c.x, d * 0.87, c.z + d * 0.5);
+  top.lookAt(c.x, 0, c.z);
+  top.updateMatrixWorld();
+  for (const {el, point} of labels) {
+    const p = point.clone().project(top);
+    el.style.left = (p.x + 1) / 2 * innerWidth + 'px';
+    el.style.top = (1 - p.y) / 2 * innerHeight + 'px';
+  }
+}
+
+// 区画の南北のうち道路がある側に立ち、区画のほうを向く
+function goToLot(lot) {
+  const x = (lot.box.min.x + lot.box.max.x) / 2;
+  for (const [z, facing] of [[lot.box.min.z - 3, Math.PI], [lot.box.max.z + 3, 0]]) {
+    ray.set(new THREE.Vector3(x, 3, z), DOWN);
+    ray.far = 20;
+    const hit = ray.intersectObjects(solids, false)[0];
+    const name = hit && (hit.object.userData.name || hit.object.parent.userData.name || hit.object.name);
+    if (!name || !name.startsWith('道路')) continue;
+    pos.set(x, hit.point.y, z);
+    yaw = facing;
+    pitch = -0.05;
+    keys.clear();
+    if (overhead) toggleView();
+    return;
+  }
+}
 
 const keys = new Set();
 addEventListener('keydown', e => {
@@ -202,6 +262,7 @@ for (const t of ['pointerup', 'pointercancel']) $('stick').addEventListener(t, (
 addEventListener('resize', () => {
   for (const c of [camera, top]) { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); }
   renderer.setSize(innerWidth, innerHeight);
+  if (overhead) layoutMap();
 });
 
 const clock = new THREE.Clock();
@@ -220,12 +281,13 @@ renderer.setAnimationLoop(() => {
   camera.position.set(pos.x, pos.y + EYE, pos.z);
   camera.rotation.set(pitch, yaw, 0);
   const lot = lots.find(l => pos.x >= l.box.min.x && pos.x <= l.box.max.x && pos.z >= l.box.min.z && pos.z <= l.box.max.z);
-  $('lot').style.display = lot && !overhead ? 'block' : 'none';
-  if (lot) $('lot').textContent = '区画 ' + lot.name;
+  $('lot').style.display = lot || overhead ? 'block' : 'none';
+  if (overhead) $('lot').textContent = '番地を選んでください';
+  else if (lot) $('lot').textContent = '区画 ' + lot.name;
   scene.fog.far = overhead ? 900 : 450;
   renderer.render(scene, overhead ? top : camera);
 });
-window.__walk = {pos, keys, lots, scene, setYaw: v => yaw = v};
+window.__walk = {pos, keys, goToLot, lots, scene, setYaw: v => yaw = v};
 </script>
 </body>
 </html>
