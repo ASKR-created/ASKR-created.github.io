@@ -74,6 +74,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {computeBoundsTree, acceleratedRaycast} from 'three-mesh-bvh';
 import {listHouses} from './store.js';
+import {findDoors, findLamps} from './auto.js';
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;   // 当たり判定を速くする
 
@@ -277,17 +278,22 @@ function moveDoors(dt) {
 // 室内の照明。「自動」は太陽が低い時間だけ点ける
 const lamps = [], glows = [];
 const LAMP_MODES = {auto: '自動', on: '点灯', off: '消灯'};
-let lampMode = 'auto';
+let lampMode = 'auto', lit = false;
+const MAX_LAMPS = 8, lampAt = new THREE.Vector3();
+function pickLamps() {
+  const near = lamps.map(l => [l, l.getWorldPosition(lampAt).distanceToSquared(pos)]).sort((a, b) => a[1] - b[1]);
+  near.forEach(([l], i) => l.visible = lit && i < MAX_LAMPS);
+}
 // ボタンは 自動 → 点灯 → 消灯 の順。今の見た目が変わる側へ先に進む
 function cycleLamps() {
-  const lit = lamps[0]?.visible;
   lampMode = lampMode === 'auto' ? (lit ? 'off' : 'on') : lampMode === (lit ? 'on' : 'off') ? (lit ? 'off' : 'on') : 'auto';
   updateLamps();
 }
 function updateLamps() {
   const mode = lampMode;
   const on = mode === 'on' || (mode === 'auto' && THREE.MathUtils.radToDeg(Math.asin(sunDir.y)) < 10);
-  for (const l of lamps) l.visible = on;
+  lit = on;
+  pickLamps();
   for (const m of glows) m.emissiveIntensity = on ? 2 : 0;
   $('lamp').textContent = '照明：' + LAMP_MODES[mode] + (mode === 'auto' ? (on ? '（点灯中）' : '（消灯中）') : '');
   $('lamp').classList.toggle('lit', on);
@@ -308,8 +314,12 @@ async function placeHouses() {
     try {
       const loader = new GLTFLoader();
       const model = (h.data ? await loader.parseAsync(h.data, '') : await loader.loadAsync('houses/' + h.file)).scene;
-      for (const d of h.doors || []) if (!setupDoor(model, d)) problems.push(`区画 ${h.lot}：扉 ${d.part} がありません`);
-      for (const [x, y, z] of h.lights || []) {
+      const meshes = [];
+      model.traverse(o => { if (o.isMesh) { o.material.side = THREE.DoubleSide; o.geometry.computeBoundsTree(); meshes.push(o); } });
+      // 設定がない家（アップロードした家など）は、形から自動で判定する。部品を動かす前に照明の場所を調べる
+      const points = h.lights || findLamps(model, meshes);
+      for (const d of h.doors || findDoors(model)) if (!setupDoor(model, d)) problems.push(`区画 ${h.lot}：扉 ${d.part} がありません`);
+      for (const [x, y, z] of points) {
         const lamp = new THREE.PointLight(0xffd9a0, 6, 5, 1.5);
         lamp.position.set(x, y, z);
         model.add(lamp);
@@ -326,7 +336,7 @@ async function placeHouses() {
       house.position.set(to.x - c.x, lot.box.max.y - box.min.y, to.z - c.z);
       scene.add(house);
       house.updateMatrixWorld(true);
-      house.traverse(o => { if (o.isMesh) { o.material.side = THREE.DoubleSide; o.castShadow = o.receiveShadow = true; o.geometry.computeBoundsTree(); solids.push(o);
+      house.traverse(o => { if (o.isMesh) { o.material.side = THREE.DoubleSide; o.castShadow = o.receiveShadow = true; solids.push(o);
         if (o.material.emissive?.getHex() && !glows.includes(o.material)) glows.push(o.material); } });
       updateLamps();
       renderer.shadowMap.needsUpdate = true;
@@ -712,6 +722,7 @@ $('vr').onclick = () => enterVR().catch(e => { $('help').append(document.createE
 navigator.xr?.isSessionSupported('immersive-vr').then(ok => { if (ok) $('vr').style.display = 'block'; }).catch(() => {});
 
 const clock = new THREE.Clock();
+let lampTimer = 0;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
   const vr = renderer.xr.isPresenting;
@@ -731,6 +742,7 @@ renderer.setAnimationLoop(() => {
     camera.rotation.set(pitch, yaw, 0);
   }
   moveDoors(dt);
+  if ((lampTimer += dt) > 0.5) { lampTimer = 0; pickLamps(); }
   const lot = lots.find(l => pos.x >= l.box.min.x && pos.x <= l.box.max.x && pos.z >= l.box.min.z && pos.z <= l.box.max.z);
   $('lot').style.display = lot || overhead ? 'block' : 'none';
   if (overhead) $('lot').textContent = '番地を選んでください';
