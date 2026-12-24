@@ -24,7 +24,9 @@ canvas{display:block}
 #labels button:hover,#labels button:focus-visible{background:#ffd966}
 #labels span{color:#fff;text-shadow:0 0 4px #000}
 #vr{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:none;font-size:16px;padding:10px 20px;border:0;border-radius:8px;background:#ffd966;font-weight:bold;cursor:pointer;white-space:nowrap}
-body.map #pad,body.map #help{display:none}
+#tilt{position:fixed;right:12px;top:100px;display:none;font-size:13px;padding:8px 12px;border:0;border-radius:8px;background:#fff;cursor:pointer}
+#tilt[aria-pressed=true]{background:#ffd966;font-weight:bold}
+body.map #pad,body.map #help,body.map #tilt{display:none !important}
 body.map #lot{top:56px}
 #mini{position:fixed;right:12px;bottom:12px;padding:6px;display:none}
 #mini canvas{display:block;width:clamp(130px,24vw,240px);height:auto;border-radius:4px}
@@ -39,6 +41,7 @@ body.map #mini{display:none !important}
 <button id="view">番地メニュー</button>
 <div id="labels"></div>
 <button id="vr">VRで見る</button>
+<button id="tilt" aria-pressed="false">向きで見る：オフ</button>
 <details id="sunbox" class="panel">
 <summary id="sunsum">☀ 時間帯</summary>
 <input id="hour" type="range" min="0" max="23.75" step="0.25" value="10" aria-label="時刻">
@@ -527,6 +530,52 @@ cv.addEventListener('pointerup', e => {
 });
 cv.addEventListener('pointercancel', () => drag = null);
 
+// 端末の向きで見回す（スマホ）。左右は向きを変えた分だけ回すので、ドラッグと併用できる
+const tiltEuler = new THREE.Euler(), tiltQuat = new THREE.Quaternion(), screenQuat = new THREE.Quaternion();
+const BACK = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2);   // カメラは端末の背面を向く
+let tiltOn = false, tiltYaw = null, tiltTimer = 0;
+function onTilt(e) {
+  if (e.alpha === null || e.beta === null || e.gamma === null) return;
+  clearTimeout(tiltTimer);
+  const rad = THREE.MathUtils.degToRad;
+  tiltQuat.setFromEuler(tiltEuler.set(rad(e.beta), rad(e.alpha), -rad(e.gamma), 'YXZ')).multiply(BACK)
+    .multiply(screenQuat.setFromAxisAngle(new THREE.Vector3(0, 0, 1), -rad(screen.orientation?.angle ?? window.orientation ?? 0)));
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(tiltQuat);
+  if (overhead || renderer.xr.isPresenting) { tiltYaw = null; return; }
+  pitch = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(f.y, -1, 1)), -1.4, 1.4);
+  if (Math.abs(f.y) > 0.97) { tiltYaw = null; return; }   // 真上・真下では左右が定まらない
+  const now = Math.atan2(-f.x, -f.z);
+  if (tiltYaw !== null) yaw += Math.atan2(Math.sin(now - tiltYaw), Math.cos(now - tiltYaw));
+  tiltYaw = now;
+}
+function setTilt(on) {
+  tiltOn = on;
+  if (on) tiltNote.remove();
+  tiltYaw = null;
+  clearTimeout(tiltTimer);
+  $('tilt').setAttribute('aria-pressed', on);
+  $('tilt').textContent = `向きで見る：${on ? 'オン' : 'オフ'}`;
+  removeEventListener('deviceorientation', onTilt);
+  if (on) addEventListener('deviceorientation', onTilt);
+  else pitch = -0.05;
+}
+const tiltNote = document.createElement('div');
+function tiltWarn(text) {
+  tiltNote.textContent = '⚠ ' + text;
+  $('help').append(tiltNote);
+}
+$('tilt').onclick = async () => {
+  $('tilt').blur();
+  if (tiltOn) return setTilt(false);
+  try {
+    // iPhone はボタンを押したときに許可を求める必要がある
+    if (await DeviceOrientationEvent.requestPermission?.() === 'denied') return tiltWarn('向きのセンサーが許可されていません');
+  } catch { return tiltWarn('向きのセンサーを使えません'); }
+  setTilt(true);
+  tiltTimer = setTimeout(() => { setTilt(false); tiltWarn('この端末では向きを検出できません'); }, 2000);
+};
+if (touch && window.DeviceOrientationEvent) $('tilt').style.display = 'block';
+
 // 方向キー：押した位置で8方向。指をずらすと向きが変わる
 const pad = $('pad');
 const stick = {id: null, x: 0, y: 0};
@@ -669,7 +718,7 @@ renderer.setAnimationLoop(() => {
   camera.getWorldPosition(sunDisc.position).addScaledVector(sunDir, 600);
   renderer.render(scene, overhead ? top : camera);
 });
-window.__walk = {enterVR, renderer, camera, pos, keys, doors, useDoor, toggleDoor, lamps, sunDir, updateSun, goToLot, lots, scene, setYaw: v => yaw = v};
+window.__walk = {getView: () => [yaw, pitch], enterVR, renderer, camera, pos, keys, doors, useDoor, toggleDoor, lamps, sunDir, updateSun, goToLot, lots, scene, setYaw: v => yaw = v};
 </script>
 </body>
 </html>
