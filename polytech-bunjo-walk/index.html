@@ -39,12 +39,17 @@ body.map #mini{display:none !important}
 <div id="labels"></div>
 <details id="sunbox" class="panel">
 <summary id="sunsum">☀ 時間帯</summary>
-<input id="hour" type="range" min="5" max="19" step="0.25" value="10" aria-label="時刻">
+<input id="hour" type="range" min="0" max="23.75" step="0.25" value="10" aria-label="時刻">
 <select id="pref" aria-label="都道府県"></select>
 <select id="season" aria-label="季節">
 <option value="0">春分・秋分</option>
 <option value="23.44">夏至</option>
 <option value="-23.44">冬至</option>
+</select>
+<select id="lamp" aria-label="室内の照明">
+<option value="auto">照明：時間で自動</option>
+<option value="on">照明：つける</option>
+<option value="off">照明：消す</option>
 </select>
 </details>
 <div id="mini" class="panel"><canvas></canvas><div></div></div>
@@ -177,6 +182,7 @@ function updateSun() {
     renderer.shadowMap.needsUpdate = true;
   }
   const mm = String(Math.round(hour % 1 * 60)).padStart(2, '0');
+  updateLamps();
   $('sunsum').textContent = `${alt > 0 ? '☀' : '☾'} ${Math.floor(hour)}:${mm}　高度 ${Math.round(alt)}°`;
 }
 
@@ -206,40 +212,65 @@ function tryMove(dx, dz) {
   pos.set(x, y, z);
 }
 
-// 開閉できる扉。houses.json の doors に部品名を書く（蝶番は左端、swing は開く角度）
+// 開閉できる扉。houses.json の doors に部品名を書く
+//   開き戸: hinge "min"/"max" は蝶番のある端、swing は開く向きと角度（省略すると、開ける人から離れる向き）
+//   引き戸: slide は扉の幅方向にずらす距離（m、符号が向き）
 const doors = [];
-function setupDoor(model, {part, swing = 90}) {
+function setupDoor(model, {part, hinge = 'min', swing, slide}) {
   const leaf = model.getObjectByName(part);
   if (!leaf) return false;
   model.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(leaf);
+  const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+  const axis = size.x > size.z ? 'x' : 'z';
   const pivot = new THREE.Group();
-  pivot.position.set(box.min.x, box.min.y, (box.min.z + box.max.z) / 2);
+  pivot.position.copy(center).setY(box.min.y);
+  if (!slide) pivot.position[axis] = box[hinge][axis];
   model.add(pivot);
   pivot.updateMatrixWorld(true);
   pivot.attach(leaf);
-  const door = {pivot, open: false, angle: 0, max: -THREE.MathUtils.degToRad(swing)};
+  const door = {pivot, leaf, axis, slide, swing, home: pivot.position[axis], open: false, at: 0, to: 0};
   leaf.traverse(o => o.userData.door = door);
   doors.push(door);
   return true;
+}
+function toggleDoor(d) {
+  d.open = !d.open;
+  if (!d.open) { d.to = 0; return; }
+  if (d.slide) { d.to = d.slide; return; }
+  if (d.swing !== undefined) { d.to = -THREE.MathUtils.degToRad(d.swing); return; }
+  const p = d.pivot.getWorldPosition(new THREE.Vector3());
+  const u = new THREE.Box3().setFromObject(d.leaf).getCenter(new THREE.Vector3()).sub(p);
+  const toward = u.z * (camera.position.x - p.x) - u.x * (camera.position.z - p.z);
+  d.to = (toward > 0 ? -1 : 1) * Math.PI / 2;
 }
 // 画面の位置（-1〜1）の先にある扉を、3m以内なら開け閉めする
 function useDoor(x = 0, y = 0) {
   ray.setFromCamera(new THREE.Vector2(x, y), camera);
   ray.far = 3;
   const door = ray.intersectObjects(solids, false)[0]?.object.userData.door;
-  if (door) door.open = !door.open;
+  if (door) toggleDoor(door);
   return !!door;
 }
 function moveDoors(dt) {
   for (const d of doors) {
-    const to = d.open ? d.max : 0;
-    if (d.angle === to) continue;
-    d.angle = THREE.MathUtils.clamp(to, d.angle - 2.2 * dt, d.angle + 2.2 * dt);
-    d.pivot.rotation.y = d.angle;
+    if (d.at === d.to) continue;
+    const step = (d.slide ? 1.2 : 2.2) * dt;
+    d.at = THREE.MathUtils.clamp(d.to, d.at - step, d.at + step);
+    if (d.slide) d.pivot.position[d.axis] = d.home + d.at;
+    else d.pivot.rotation.y = d.at;
     d.pivot.updateMatrixWorld(true);
     renderer.shadowMap.needsUpdate = true;
   }
+}
+
+// 室内の照明。「自動」は太陽が低い時間だけ点ける
+const lamps = [], glows = [];
+function updateLamps() {
+  const mode = $('lamp').value;
+  const on = mode === 'on' || (mode === 'auto' && THREE.MathUtils.radToDeg(Math.asin(sunDir.y)) < 10);
+  for (const l of lamps) l.visible = on;
+  for (const m of glows) m.emissiveIntensity = on ? 2 : 0;
 }
 
 // houses/houses.json に書いた家を、指定した区画の中央に建てる
@@ -254,6 +285,12 @@ async function placeHouses() {
     try {
       const model = (await new GLTFLoader().loadAsync('houses/' + h.file)).scene;
       for (const d of h.doors || []) if (!setupDoor(model, d)) problems.push(`区画 ${h.lot}：扉 ${d.part} がありません`);
+      for (const [x, y, z] of h.lights || []) {
+        const lamp = new THREE.PointLight(0xffd9a0, 6, 5, 1.5);
+        lamp.position.set(x, y, z);
+        model.add(lamp);
+        lamps.push(lamp);
+      }
       const house = new THREE.Group();
       house.add(model);
       house.rotation.y = -THREE.MathUtils.degToRad(h.turn || 0);
@@ -265,7 +302,9 @@ async function placeHouses() {
       house.position.set(to.x - c.x, lot.box.max.y - box.min.y, to.z - c.z);
       scene.add(house);
       house.updateMatrixWorld(true);
-      house.traverse(o => { if (o.isMesh) { o.material.side = THREE.DoubleSide; o.castShadow = o.receiveShadow = true; o.geometry.computeBoundsTree(); solids.push(o); } });
+      house.traverse(o => { if (o.isMesh) { o.material.side = THREE.DoubleSide; o.castShadow = o.receiveShadow = true; o.geometry.computeBoundsTree(); solids.push(o);
+        if (o.material.emissive?.getHex() && !glows.includes(o.material)) glows.push(o.material); } });
+      updateLamps();
       renderer.shadowMap.needsUpdate = true;
       const lotSize = lot.box.getSize(new THREE.Vector3());
       if (size.x > lotSize.x + 0.1 || size.z > lotSize.z + 0.1)
@@ -329,6 +368,7 @@ function toggleView() {
 }
 $('view').onclick = toggleView;
 $('hour').oninput = $('season').onchange = () => { if (ready) updateSun(); };
+$('lamp').onchange = updateLamps;
 $('pref').onchange = () => {
   try { localStorage.setItem('pref', $('pref').selectedOptions[0].text); } catch {}
   if (ready) updateSun();
@@ -448,6 +488,7 @@ const keys = new Set();
 addEventListener('keydown', e => {
   if (e.code === 'KeyV' && !e.repeat) toggleView();
   if (e.code === 'KeyE' && !e.repeat && !overhead) useDoor();
+  if (e.code === 'KeyL' && !e.repeat) { $('lamp').value = lamps[0]?.visible ? 'off' : 'on'; updateLamps(); }
   if (e.code.startsWith('Arrow')) e.preventDefault();
   keys.add(e.code);
 });
@@ -537,7 +578,7 @@ renderer.setAnimationLoop(() => {
   sunDisc.position.copy(camera.position).addScaledVector(sunDir, 600);
   renderer.render(scene, overhead ? top : camera);
 });
-window.__walk = {pos, keys, doors, useDoor, sunDir, updateSun, goToLot, lots, scene, setYaw: v => yaw = v};
+window.__walk = {pos, keys, doors, useDoor, toggleDoor, lamps, sunDir, updateSun, goToLot, lots, scene, setYaw: v => yaw = v};
 </script>
 </body>
 </html>
