@@ -23,6 +23,7 @@ canvas{display:block}
 #labels button{pointer-events:auto;cursor:pointer;border:1px solid #14283c55;border-radius:6px;background:#fffd;padding:clamp(1px,.5vw,6px) clamp(2px,.7vw,9px);font-size:clamp(10px,1.5vw,16px)}
 #labels button:hover,#labels button:focus-visible{background:#ffd966}
 #labels span{color:#fff;text-shadow:0 0 4px #000}
+#vr{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:none;font-size:16px;padding:10px 20px;border:0;border-radius:8px;background:#ffd966;font-weight:bold;cursor:pointer;white-space:nowrap}
 body.map #pad,body.map #help{display:none}
 body.map #lot{top:56px}
 #mini{position:fixed;right:12px;bottom:12px;padding:6px;display:none}
@@ -37,6 +38,7 @@ body.map #mini{display:none !important}
 <div id="lot" class="panel"></div>
 <button id="view">番地メニュー</button>
 <div id="labels"></div>
+<button id="vr">VRで見る</button>
 <details id="sunbox" class="panel">
 <summary id="sunsum">☀ 時間帯</summary>
 <input id="hour" type="range" min="0" max="23.75" step="0.25" value="10" aria-label="時刻">
@@ -240,8 +242,9 @@ function toggleDoor(d) {
   if (d.slide) { d.to = d.slide; return; }
   if (d.swing !== undefined) { d.to = -THREE.MathUtils.degToRad(d.swing); return; }
   const p = d.pivot.getWorldPosition(new THREE.Vector3());
+  const eye = camera.getWorldPosition(new THREE.Vector3());
   const u = new THREE.Box3().setFromObject(d.leaf).getCenter(new THREE.Vector3()).sub(p);
-  const toward = u.z * (camera.position.x - p.x) - u.x * (camera.position.z - p.z);
+  const toward = u.z * (eye.x - p.x) - u.x * (eye.z - p.z);
   d.to = (toward > 0 ? -1 : 1) * Math.PI / 2;
 }
 // 画面の位置（-1〜1）の先にある扉を、3m以内なら開け閉めする
@@ -260,7 +263,8 @@ function moveDoors(dt) {
     if (d.slide) d.pivot.position[d.axis] = d.home + d.at;
     else d.pivot.rotation.y = d.at;
     d.pivot.updateMatrixWorld(true);
-    renderer.shadowMap.needsUpdate = true;
+    // VRでは影の描き直しが重いので、動き終わってから1回だけ
+    if (!renderer.xr.isPresenting || d.at === d.to) renderer.shadowMap.needsUpdate = true;
   }
 }
 
@@ -546,16 +550,101 @@ addEventListener('blur', releasePad);
 pad.addEventListener('contextmenu', e => e.preventDefault());
 
 addEventListener('resize', () => {
+  if (renderer.xr.isPresenting) return;
   for (const c of [camera, top]) { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); }
   renderer.setSize(innerWidth, innerHeight);
   fitFov();
   if (overhead) layoutMap();
 });
 
+// VR（Meta Quest など）。rig が体の位置と向きで、頭の向きと傾きは機器が決める
+// 基準を local にして、身長に関係なく目の高さを EYE にそろえる
+const rig = new THREE.Group();
+rig.add(camera);
+scene.add(rig);
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local');
+renderer.xr.setFramebufferScaleFactor(0.8);   // 少し粗くして軽くする
+const lastHead = new THREE.Vector3();
+let headReady = false, turned = false;
+const thinned = [];
+const controllers = [0, 1].map(i => {
+  const c = renderer.xr.getController(i);
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -3)]),
+    new THREE.LineBasicMaterial({color: 0xffd966}));
+  c.add(line);
+  rig.add(c);
+  // トリガー：光線の先の扉を開け閉めする
+  c.addEventListener('selectstart', () => {
+    c.updateWorldMatrix(true, false);
+    ray.ray.origin.setFromMatrixPosition(c.matrixWorld);
+    ray.ray.direction.set(0, 0, -1).transformDirection(c.matrixWorld);
+    ray.far = 3;
+    const door = ray.intersectObjects(solids, false)[0]?.object.userData.door;
+    if (door) toggleDoor(door);
+  });
+  return c;
+});
+function moveVR(dt) {
+  const sin = Math.sin(yaw), cos = Math.cos(yaw);
+  const head = camera.position;
+  // 実際に歩いた分も、壁の当たり判定を通して体を動かす
+  if (headReady) {
+    const x = head.x - lastHead.x, z = head.z - lastHead.z;
+    tryMove(cos * x + sin * z, 0);
+    tryMove(0, -sin * x + cos * z);
+  }
+  if (head.lengthSq()) { lastHead.copy(head); headReady = true; }
+  for (const src of renderer.xr.getSession().inputSources) {
+    const a = src.gamepad?.axes;
+    if (!a || a.length < 4) continue;
+    if (src.handedness === 'left') {
+      // 左スティック：顔の向きを前にして歩く
+      const f = Math.abs(a[3]) > 0.2 ? -a[3] : 0, r = Math.abs(a[2]) > 0.2 ? a[2] : 0;
+      if (!f && !r) continue;
+      const d = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
+      const speed = 3 * dt / Math.max(1, Math.hypot(f, r));
+      tryMove((d.x * f - d.z * r) * speed, 0);
+      tryMove(0, (d.z * f + d.x * r) * speed);
+    } else if (src.handedness === 'right') {
+      // 右スティック：30度ずつ向きを変える（酔いにくい）
+      if (Math.abs(a[2]) < 0.4) turned = false;
+      else if (!turned && Math.abs(a[2]) > 0.7) { turned = true; yaw -= Math.sign(a[2]) * Math.PI / 6; }
+    }
+  }
+  const s = Math.sin(yaw), c = Math.cos(yaw);
+  rig.rotation.y = yaw;
+  rig.position.set(pos.x - (c * head.x + s * head.z), pos.y + EYE, pos.z - (-s * head.x + c * head.z));
+}
+async function enterVR() {
+  if (renderer.xr.isPresenting) return renderer.xr.getSession().end();
+  if (!ready) return;
+  if (overhead) toggleView();
+  if (document.pointerLockElement) document.exitPointerLock();
+  keys.clear(); releasePad();
+  const session = await navigator.xr.requestSession('immersive-vr');
+  session.addEventListener('end', () => {
+    rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0);
+    for (const [o, n] of thinned.splice(0)) o.count = n;
+    fitFov();
+    renderer.shadowMap.needsUpdate = true;
+  });
+  headReady = false;
+  camera.position.set(0, 0, 0); camera.quaternion.identity();
+  rig.position.set(pos.x, pos.y + EYE, pos.z); rig.rotation.y = yaw;
+  // VRは両目分を描くので、木と芝を半分にする
+  scene.traverse(o => { if (o.isInstancedMesh) { thinned.push([o, o.count]); o.count = Math.ceil(o.count / 2); } });
+  await renderer.xr.setSession(session);
+}
+$('vr').onclick = () => enterVR().catch(e => { $('help').append(document.createElement('br'), '⚠ VRを始められません: ' + e.message); });
+navigator.xr?.isSessionSupported('immersive-vr').then(ok => { if (ok) $('vr').style.display = 'block'; }).catch(() => {});
+
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
-  if (ready && !overhead) {
+  const vr = renderer.xr.isPresenting;
+  if (ready && vr) moveVR(dt);
+  else if (ready && !overhead) {
     const k = c => keys.has(c) ? 1 : 0;
     let f = Math.min(1, k('KeyW') + k('ArrowUp')) - Math.min(1, k('KeyS') + k('ArrowDown')) - stick.y;
     let r = Math.min(1, k('KeyD') + k('ArrowRight')) - Math.min(1, k('KeyA') + k('ArrowLeft')) + stick.x;
@@ -565,8 +654,10 @@ renderer.setAnimationLoop(() => {
     tryMove((-sin * f + cos * r) * speed, 0);
     tryMove(0, (-cos * f - sin * r) * speed);
   }
-  camera.position.set(pos.x, pos.y + EYE, pos.z);
-  camera.rotation.set(pitch, yaw, 0);
+  if (!vr) {
+    camera.position.set(pos.x, pos.y + EYE, pos.z);
+    camera.rotation.set(pitch, yaw, 0);
+  }
   moveDoors(dt);
   const lot = lots.find(l => pos.x >= l.box.min.x && pos.x <= l.box.max.x && pos.z >= l.box.min.z && pos.z <= l.box.max.z);
   $('lot').style.display = lot || overhead ? 'block' : 'none';
@@ -575,10 +666,10 @@ renderer.setAnimationLoop(() => {
   if (ready && !overhead) drawMini();
   scene.fog.far = overhead ? 900 : 450;
   sunDisc.visible = !overhead && sunDir.y > -0.05;
-  sunDisc.position.copy(camera.position).addScaledVector(sunDir, 600);
+  camera.getWorldPosition(sunDisc.position).addScaledVector(sunDir, 600);
   renderer.render(scene, overhead ? top : camera);
 });
-window.__walk = {pos, keys, doors, useDoor, toggleDoor, lamps, sunDir, updateSun, goToLot, lots, scene, setYaw: v => yaw = v};
+window.__walk = {enterVR, renderer, camera, pos, keys, doors, useDoor, toggleDoor, lamps, sunDir, updateSun, goToLot, lots, scene, setYaw: v => yaw = v};
 </script>
 </body>
 </html>
