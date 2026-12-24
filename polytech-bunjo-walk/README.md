@@ -11,7 +11,7 @@
 ## ファイル
 - `index.html` … ビューア（three.js を CDN から読み込みます）
 - `town.glb` … Web表示用に変換したモデル
-- `ポリテク分譲地_36区画_日照と質感.blend` … 元の Blender データ
+- `ポリテク分譲地_36区画_段差50mm.blend` … 元の Blender データ
 
 ## パソコンで動かす
 このフォルダで `python -m http.server` を実行し、http://localhost:8000 を開きます。
