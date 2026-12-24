@@ -11,7 +11,7 @@ canvas{display:block}
 #lot{top:12px;left:50%;transform:translateX(-50%);font-size:18px;display:none;white-space:nowrap}
 #help{left:12px;top:12px;line-height:1.6}
 #view{position:fixed;right:12px;top:12px;font-size:14px;padding:8px 14px;border:0;border-radius:8px;background:#fff;cursor:pointer}
-#stick{position:fixed;left:24px;bottom:24px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.3);border:2px solid #fff;display:none}
+#stick{position:fixed;right:24px;bottom:24px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.3);border:2px solid #fff;display:none}
 #knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#fff}
 #labels{position:fixed;inset:0;pointer-events:none;display:none}
 #labels>*{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-weight:bold;color:#14283c}
@@ -21,7 +21,11 @@ canvas{display:block}
 @media (pointer:coarse){#stick{display:block}}
 body.map #stick,body.map #help{display:none}
 body.map #lot{top:56px}
-@media (max-width:600px){#help{top:auto;bottom:12px;left:auto;right:12px;max-width:45%;font-size:11px}}
+#mini{position:fixed;left:12px;bottom:12px;padding:6px;display:none}
+#mini canvas{display:block;width:clamp(150px,24vw,240px);height:auto;border-radius:4px}
+#mini div{text-align:center;margin-top:4px;font-variant-numeric:tabular-nums}
+body.map #mini{display:none !important}
+@media (max-width:600px){#help{top:58px;max-width:60%;font-size:11px}}
 </style>
 </head>
 <body>
@@ -29,13 +33,14 @@ body.map #lot{top:56px}
 <div id="lot" class="panel"></div>
 <button id="view">番地メニュー</button>
 <div id="labels"></div>
+<div id="mini" class="panel"><canvas></canvas><div></div></div>
 <div id="stick"><div id="knob"></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
-const EYE = 1.6, STEP = 0.6, RADIUS = 0.4;
+const EYE = 1.5, STEP = 0.6, RADIUS = 0.4;
 const $ = id => document.getElementById(id);
 const touch = matchMedia('(pointer:coarse)').matches;
 
@@ -51,8 +56,15 @@ const sun = new THREE.DirectionalLight(0xfff2dd, 1.6);
 sun.position.set(-40, 80, 30);
 scene.add(sun);
 
-const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 1000);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 1000);
 camera.rotation.order = 'YXZ';
+// 縦の視野角は50°（人が自然に見る範囲に近い値）。縦長の画面は横が狭くなりすぎないよう広げる
+function fitFov() {
+  const need = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(25)) / camera.aspect);
+  camera.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(need), 50, 75);
+  camera.updateProjectionMatrix();
+}
+fitFov();
 const top = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 2000);
 let overhead = false, ready = false;
 
@@ -139,8 +151,10 @@ new GLTFLoader().load('town.glb', gltf => {
   bounds.setFromObject(gltf.scene);
   pos.y = groundAt(pos.x, pos.z, 3) ?? 0;
   buildMenu([...water][0]);
+  buildMini();
+  $('mini').style.display = 'block';
   $('help').innerHTML = touch
-    ? '左の丸：移動<br>画面をドラッグ：見回す'
+    ? '右の丸：移動<br>画面をドラッグ：見回す'
     : 'WASD / 矢印：移動（Shiftで走る）<br>クリック：マウスで見回す（Escで解除）<br>ドラッグでも見回せます　V：番地メニュー';
   ready = true;
   placeHouses().catch(e => [`houses.json を読み込めません: ${e.message}`]).then(problems => {
@@ -190,6 +204,64 @@ function layoutMap() {
     el.style.left = (p.x + 1) / 2 * innerWidth + 'px';
     el.style.top = (1 - p.y) / 2 * innerHeight + 'px';
   }
+}
+
+// ミニマップ（上が北）。地面は一度だけ描き、毎フレーム現在地を重ねる
+const miniCanvas = $('mini').querySelector('canvas'), miniText = $('mini').querySelector('div');
+const base = document.createElement('canvas');
+let toMini = null;
+function buildMini() {
+  const W = 480, k = W / (bounds.max.x - bounds.min.x), H = Math.round((bounds.max.z - bounds.min.z) * k);
+  base.width = miniCanvas.width = W;
+  base.height = miniCanvas.height = H;
+  toMini = (x, z) => [(x - bounds.min.x) * k, (z - bounds.min.z) * k];
+  const g = base.getContext('2d');
+  g.fillStyle = '#7ea65a';
+  g.fillRect(0, 0, W, H);
+  const fill = (box, color) => {
+    g.fillStyle = color;
+    g.fillRect(...toMini(box.min.x, box.min.z), (box.max.x - box.min.x) * k, (box.max.z - box.min.z) * k);
+  };
+  for (const o of solids) {
+    const name = o.userData.name || o.parent.userData.name || o.name;
+    if (name.startsWith('道路')) fill(new THREE.Box3().setFromObject(o), '#777c80');
+    else if (water.has(o)) fill(new THREE.Box3().setFromObject(o), '#3f8f8a');
+    else if (name.startsWith('周辺住宅')) fill(new THREE.Box3().setFromObject(o), '#d8cfb8');
+  }
+  g.font = 'bold 13px system-ui';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  for (const l of lots) {
+    fill(l.box, '#eef3e2');
+    const c = l.box.getCenter(new THREE.Vector3()), [x, y] = toMini(c.x, c.z);
+    g.strokeStyle = '#8a9a70';
+    g.strokeRect(...toMini(l.box.min.x, l.box.min.z), (l.box.max.x - l.box.min.x) * k, (l.box.max.z - l.box.min.z) * k);
+    g.fillStyle = '#14283c';
+    g.fillText(l.name, x, y);
+  }
+  g.fillStyle = '#fff';
+  g.font = 'bold 22px system-ui';
+  g.fillText('▲N', W - 24, 16);
+}
+const DIRS = ['北', '北東', '東', '南東', '南', '南西', '西', '北西'];
+function drawMini() {
+  const g = miniCanvas.getContext('2d');
+  g.drawImage(base, 0, 0);
+  const [x, y] = toMini(pos.x, pos.z);
+  g.save();
+  g.translate(x, y);
+  g.rotate(-yaw);
+  g.fillStyle = 'rgba(230,40,30,.25)';   // 見えている範囲
+  const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
+  g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 55, -Math.PI / 2 - half, -Math.PI / 2 + half); g.fill();
+  g.fillStyle = '#e6281e';
+  g.strokeStyle = '#fff';
+  g.lineWidth = 2;
+  g.beginPath(); g.moveTo(0, -14); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.closePath(); g.fill(); g.stroke();
+  g.restore();
+  // 方位角：北を0°として時計回り
+  const deg = (Math.round(THREE.MathUtils.radToDeg(-yaw)) % 360 + 360) % 360;
+  miniText.textContent = `方位角 ${deg}°（${DIRS[Math.round(deg / 45) % 8]}）`;
 }
 
 // 区画の南北のうち道路がある側に立ち、区画のほうを向く
@@ -262,6 +334,7 @@ for (const t of ['pointerup', 'pointercancel']) $('stick').addEventListener(t, (
 addEventListener('resize', () => {
   for (const c of [camera, top]) { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); }
   renderer.setSize(innerWidth, innerHeight);
+  fitFov();
   if (overhead) layoutMap();
 });
 
@@ -284,6 +357,7 @@ renderer.setAnimationLoop(() => {
   $('lot').style.display = lot || overhead ? 'block' : 'none';
   if (overhead) $('lot').textContent = '番地を選んでください';
   else if (lot) $('lot').textContent = '区画 ' + lot.name;
+  if (ready && !overhead) drawMini();
   scene.fog.far = overhead ? 900 : 450;
   renderer.render(scene, overhead ? top : camera);
 });
