@@ -40,6 +40,7 @@ body.map #mini{display:none !important}
 <details id="sunbox" class="panel">
 <summary id="sunsum">☀ 時間帯</summary>
 <input id="hour" type="range" min="5" max="19" step="0.25" value="10" aria-label="時刻">
+<select id="pref" aria-label="都道府県"></select>
 <select id="season" aria-label="季節">
 <option value="0">春分・秋分</option>
 <option value="23.44">夏至</option>
@@ -57,10 +58,13 @@ body.map #mini{display:none !important}
 <path class="arrow" data-dir="right" d="M86 50l-14 9V41z"/>
 </svg>
 </div>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {computeBoundsTree, acceleratedRaycast} from 'three-mesh-bvh';
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+THREE.Mesh.prototype.raycast = acceleratedRaycast;   // 当たり判定を速くする
 
 const EYE = 1.5, STEP = 0.6, RADIUS = 0.4;
 const $ = id => document.getElementById(id);
@@ -106,13 +110,51 @@ let yaw = -Math.PI / 2, pitch = -0.05;
 const solids = [], lots = [];
 const water = new Set();
 const bounds = new THREE.Box3();
+const core = new THREE.Box3();   // 街区の範囲（ミニマップと影に使う）
 const ray = new THREE.Raycaster();
 const DOWN = new THREE.Vector3(0, -1, 0);
 
-// 北緯35°の太陽の位置（時刻は太陽が真南に来る時を12時とする）
-const LAT = THREE.MathUtils.degToRad(35);
+// 都道府県庁所在地の北緯
+const PREFS = [['北海道',43.06],['青森県',40.82],['岩手県',39.70],['宮城県',38.27],['秋田県',39.72],['山形県',38.24],['福島県',37.75],
+['茨城県',36.34],['栃木県',36.57],['群馬県',36.39],['埼玉県',35.86],['千葉県',35.61],['東京都',35.69],['神奈川県',35.45],
+['新潟県',37.90],['富山県',36.70],['石川県',36.59],['福井県',36.07],['山梨県',35.66],['長野県',36.65],['岐阜県',35.39],['静岡県',34.98],['愛知県',35.18],
+['三重県',34.73],['滋賀県',35.00],['京都府',35.02],['大阪府',34.69],['兵庫県',34.69],['奈良県',34.69],['和歌山県',34.23],
+['鳥取県',35.50],['島根県',35.47],['岡山県',34.66],['広島県',34.40],['山口県',34.19],['徳島県',34.07],['香川県',34.34],['愛媛県',33.84],['高知県',33.56],
+['福岡県',33.61],['佐賀県',33.25],['長崎県',32.74],['熊本県',32.79],['大分県',33.24],['宮崎県',31.91],['鹿児島県',31.56],['沖縄県',26.21]];
+for (const [name, lat] of PREFS) $('pref').add(new Option(name, lat));
+let saved = null;
+try { saved = localStorage.getItem('pref'); } catch {}
+$('pref').selectedIndex = Math.max(0, PREFS.findIndex(p => p[0] === (saved || '東京都')));
+// Blender のノイズ模様（芝・アスファルト・壁など）を、場所の座標から描き直す
+function addNoise(material) {
+  const {c0, c1, freq} = material.userData;
+  if (!c0 || material.userData.patched) return;
+  material.userData.patched = true;
+  material.color.setRGB(1, 1, 1);
+  material.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, {nA: {value: new THREE.Color(...c0)}, nB: {value: new THREE.Color(...c1)}, nF: {value: freq}});
+    sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz;');
+    sh.fragmentShader = `varying vec3 vW;
+uniform vec3 nA, nB; uniform float nF;
+float h(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
+return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),
+mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
+` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  vec3 q = vW * nF;
+  // 遠くでは平均の色にしてちらつきを防ぐ
+  float fine = mix(vn(q), 0.5, clamp(length(fwidth(q)) - 0.3, 0.0, 1.0));
+  float t = fine * 0.65 + vn(vW * nF * 0.12) * 0.35;
+  diffuseColor.rgb = mix(nA, nB, smoothstep(0.29, 0.71, t));`);
+  };
+  material.customProgramCacheKey = () => 'noise';
+}
+
+// 太陽の位置（時刻は太陽が真南に来る時を12時とする）
 const NIGHT = new THREE.Color(0x27344f), DUSK = new THREE.Color(0xf3b27a), DAY = new THREE.Color(0xbfe0f5);
 function updateSun() {
+  const LAT = THREE.MathUtils.degToRad(+$('pref').value);
   const hour = +$('hour').value, dec = THREE.MathUtils.degToRad(+$('season').value);
   const H = THREE.MathUtils.degToRad((hour - 12) * 15);
   const east = -Math.cos(dec) * Math.sin(H);
@@ -126,8 +168,8 @@ function updateSun() {
   sun.color.setHex(0xff9a50).lerp(new THREE.Color(0xfff4e2), high);
   sun.intensity = alt > 0 ? 2.4 * Math.min(1, alt / 8) : 0;
   hemi.intensity = 0.35 + 0.85 * above;
-  if (!bounds.isEmpty()) {
-    const c = bounds.getCenter(new THREE.Vector3()), r = bounds.getSize(new THREE.Vector3()).length() / 2;
+  if (!core.isEmpty()) {
+    const c = core.getCenter(new THREE.Vector3()), r = core.getSize(new THREE.Vector3()).length() / 2;
     sun.target.position.copy(c);
     sun.position.copy(c).addScaledVector(sunDir, r + 50);
     Object.assign(sun.shadow.camera, {left: -r, right: r, top: r, bottom: -r, near: 1, far: 2 * r + 100});
@@ -206,14 +248,27 @@ new GLTFLoader().load('town.glb', gltf => {
     o.material.side = THREE.DoubleSide;
     o.castShadow = o.receiveShadow = true;
     if (o.material.map) o.material.map.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    addNoise(o.material);
+    // 木と芝（同じ形のくり返し）はすり抜ける。スマホでは数を半分にして軽くする
+    if (o.isInstancedMesh) {
+      if (touch) o.count = Math.ceil(o.count / 2);
+      return;
+    }
+    o.geometry.computeBoundsTree();
     solids.push(o);
     const name = o.userData.name || o.parent.userData.name || o.name;
-    if (name === '西側の川') water.add(o);
+    if (name.startsWith('西側の川') || name.startsWith('川の続き')) water.add(o);
     if (/^[A-Z]\d+$/.test(name)) lots.push({name, box: new THREE.Box3().setFromObject(o)});
   });
   bounds.setFromObject(gltf.scene);
+  for (const o of solids) {
+    const name = o.userData.name || o.parent.userData.name || o.name;
+    if (name.startsWith('周辺住宅') || /^[A-D]\d+$/.test(name)) core.expandByObject(o);
+  }
+  core.expandByVector(new THREE.Vector3(10, 0, 10));
+  core.min.x -= 14;   // 西側の川まで入れる
   pos.y = groundAt(pos.x, pos.z, 3) ?? 0;
-  buildMenu([...water][0]);
+  buildMenu([...water].find(o => (o.userData.name || o.parent.userData.name || o.name) === '西側の川'));
   buildMini();
   updateSun();
   $('mini').style.display = 'block';
@@ -237,6 +292,10 @@ function toggleView() {
 }
 $('view').onclick = toggleView;
 $('hour').oninput = $('season').onchange = () => { if (ready) updateSun(); };
+$('pref').onchange = () => {
+  try { localStorage.setItem('pref', $('pref').selectedOptions[0].text); } catch {}
+  if (ready) updateSun();
+};
 $('sunbox').addEventListener('keydown', e => e.stopPropagation());
 
 // 上から見た地図：区画全体が画面に収まる高さにカメラを置き、番地ボタンを重ねる
@@ -277,10 +336,10 @@ const miniCanvas = $('mini').querySelector('canvas'), miniText = $('mini').query
 const base = document.createElement('canvas');
 let toMini = null;
 function buildMini() {
-  const W = 480, k = W / (bounds.max.x - bounds.min.x), H = Math.round((bounds.max.z - bounds.min.z) * k);
+  const W = 480, k = W / (core.max.x - core.min.x), H = Math.round((core.max.z - core.min.z) * k);
   base.width = miniCanvas.width = W;
   base.height = miniCanvas.height = H;
-  toMini = (x, z) => [(x - bounds.min.x) * k, (z - bounds.min.z) * k];
+  toMini = (x, z) => [(x - core.min.x) * k, (z - core.min.z) * k];
   const g = base.getContext('2d');
   g.fillStyle = '#7ea65a';
   g.fillRect(0, 0, W, H);
