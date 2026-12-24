@@ -10,6 +10,9 @@ canvas{display:block}
 .panel{position:fixed;background:rgba(0,0,0,.55);color:#fff;border-radius:8px;padding:8px 12px;font-size:13px}
 #lot{top:12px;left:50%;transform:translateX(-50%);font-size:18px;display:none;white-space:nowrap}
 #help{left:12px;top:12px;line-height:1.6}
+#sunbox{position:fixed;right:12px;top:58px;z-index:2}
+#sunbox summary{cursor:pointer;text-align:right;font-variant-numeric:tabular-nums}
+#sunbox input,#sunbox select{display:block;width:150px;margin-top:8px}
 #view{position:fixed;right:12px;top:12px;font-size:14px;padding:8px 14px;border:0;border-radius:8px;background:#fff;cursor:pointer}
 #pad{position:fixed;left:16px;bottom:16px;width:140px;height:140px;opacity:.6;cursor:pointer;touch-action:none;-webkit-touch-callout:none}
 #pad svg{display:block;width:100%;height:100%;pointer-events:none}
@@ -26,7 +29,7 @@ body.map #lot{top:56px}
 #mini canvas{display:block;width:clamp(130px,24vw,240px);height:auto;border-radius:4px}
 #mini div{text-align:center;margin-top:4px;font-variant-numeric:tabular-nums}
 body.map #mini{display:none !important}
-@media (max-width:600px){#help{top:58px;max-width:60%;font-size:11px}}
+@media (max-width:600px){#help{top:12px;max-width:45%;font-size:11px}}
 </style>
 </head>
 <body>
@@ -34,6 +37,15 @@ body.map #mini{display:none !important}
 <div id="lot" class="panel"></div>
 <button id="view">番地メニュー</button>
 <div id="labels"></div>
+<details id="sunbox" class="panel">
+<summary id="sunsum">☀ 時間帯</summary>
+<input id="hour" type="range" min="5" max="19" step="0.25" value="10" aria-label="時刻">
+<select id="season" aria-label="季節">
+<option value="0">春分・秋分</option>
+<option value="23.44">夏至</option>
+<option value="-23.44">冬至</option>
+</select>
+</details>
 <div id="mini" class="panel"><canvas></canvas><div></div></div>
 <div id="pad" role="group" aria-label="移動キー">
 <svg viewBox="0 0 100 100">
@@ -61,10 +73,20 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xbfe0f5);
 scene.fog = new THREE.Fog(0xbfe0f5, 150, 450);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x667755, 1.8));
-const sun = new THREE.DirectionalLight(0xfff2dd, 1.6);
-sun.position.set(-40, 80, 30);
-scene.add(sun);
+const hemi = new THREE.HemisphereLight(0xffffff, 0x667755, 1.2);
+const sun = new THREE.DirectionalLight(0xfff2dd, 2.4);
+scene.add(hemi, sun, sun.target);
+// 影は太陽が動いたときだけ描き直す
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
+sun.castShadow = true;
+sun.shadow.mapSize.setScalar(Math.min(touch ? 2048 : 4096, renderer.capabilities.maxTextureSize));
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.08;
+const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(9, 24, 12), new THREE.MeshBasicMaterial({color: 0xfff6c8, fog: false}));
+scene.add(sunDisc);
+const sunDir = new THREE.Vector3();
 
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 1000);
 camera.rotation.order = 'YXZ';
@@ -86,6 +108,35 @@ const water = new Set();
 const bounds = new THREE.Box3();
 const ray = new THREE.Raycaster();
 const DOWN = new THREE.Vector3(0, -1, 0);
+
+// 北緯35°の太陽の位置（時刻は太陽が真南に来る時を12時とする）
+const LAT = THREE.MathUtils.degToRad(35);
+const NIGHT = new THREE.Color(0x27344f), DUSK = new THREE.Color(0xf3b27a), DAY = new THREE.Color(0xbfe0f5);
+function updateSun() {
+  const hour = +$('hour').value, dec = THREE.MathUtils.degToRad(+$('season').value);
+  const H = THREE.MathUtils.degToRad((hour - 12) * 15);
+  const east = -Math.cos(dec) * Math.sin(H);
+  const north = Math.cos(LAT) * Math.sin(dec) - Math.sin(LAT) * Math.cos(dec) * Math.cos(H);
+  const up = Math.sin(LAT) * Math.sin(dec) + Math.cos(LAT) * Math.cos(dec) * Math.cos(H);
+  sunDir.set(east, up, -north);
+  const alt = THREE.MathUtils.radToDeg(Math.asin(up));
+  const high = THREE.MathUtils.clamp(alt / 25, 0, 1), above = THREE.MathUtils.clamp((alt + 6) / 6, 0, 1);
+  scene.background.copy(NIGHT).lerp(DUSK, above).lerp(DAY, high);
+  scene.fog.color.copy(scene.background);
+  sun.color.setHex(0xff9a50).lerp(new THREE.Color(0xfff4e2), high);
+  sun.intensity = alt > 0 ? 2.4 * Math.min(1, alt / 8) : 0;
+  hemi.intensity = 0.35 + 0.85 * above;
+  if (!bounds.isEmpty()) {
+    const c = bounds.getCenter(new THREE.Vector3()), r = bounds.getSize(new THREE.Vector3()).length() / 2;
+    sun.target.position.copy(c);
+    sun.position.copy(c).addScaledVector(sunDir, r + 50);
+    Object.assign(sun.shadow.camera, {left: -r, right: r, top: r, bottom: -r, near: 1, far: 2 * r + 100});
+    sun.shadow.camera.updateProjectionMatrix();
+    renderer.shadowMap.needsUpdate = true;
+  }
+  const mm = String(Math.round(hour % 1 * 60)).padStart(2, '0');
+  $('sunsum').textContent = `${alt > 0 ? '☀' : '☾'} ${Math.floor(hour)}:${mm}　高度 ${Math.round(alt)}°`;
+}
 
 function groundAt(x, z, from) {
   ray.set(new THREE.Vector3(x, from, z), DOWN);
@@ -135,7 +186,8 @@ async function placeHouses() {
       house.position.set(to.x - c.x, lot.box.max.y - box.min.y, to.z - c.z);
       scene.add(house);
       house.updateMatrixWorld(true);
-      house.traverse(o => { if (o.isMesh) { o.material.side = THREE.DoubleSide; solids.push(o); } });
+      house.traverse(o => { if (o.isMesh) { o.material.side = THREE.DoubleSide; o.castShadow = o.receiveShadow = true; solids.push(o); } });
+      renderer.shadowMap.needsUpdate = true;
       const lotSize = lot.box.getSize(new THREE.Vector3());
       if (size.x > lotSize.x + 0.1 || size.z > lotSize.z + 0.1)
         problems.push(`区画 ${h.lot}：家（${size.x.toFixed(1)}×${size.z.toFixed(1)}m）がはみ出しています`);
@@ -152,6 +204,7 @@ new GLTFLoader().load('town.glb', gltf => {
   gltf.scene.traverse(o => {
     if (!o.isMesh) return;
     o.material.side = THREE.DoubleSide;
+    o.castShadow = o.receiveShadow = true;
     if (o.material.map) o.material.map.anisotropy = renderer.capabilities.getMaxAnisotropy();
     solids.push(o);
     const name = o.userData.name || o.parent.userData.name || o.name;
@@ -162,6 +215,7 @@ new GLTFLoader().load('town.glb', gltf => {
   pos.y = groundAt(pos.x, pos.z, 3) ?? 0;
   buildMenu([...water][0]);
   buildMini();
+  updateSun();
   $('mini').style.display = 'block';
   $('help').innerHTML = touch
     ? '左下の方向キー：移動<br>画面をドラッグ：見回す'
@@ -182,6 +236,8 @@ function toggleView() {
   if (overhead && document.pointerLockElement) document.exitPointerLock();
 }
 $('view').onclick = toggleView;
+$('hour').oninput = $('season').onchange = () => { if (ready) updateSun(); };
+$('sunbox').addEventListener('keydown', e => e.stopPropagation());
 
 // 上から見た地図：区画全体が画面に収まる高さにカメラを置き、番地ボタンを重ねる
 const labels = [];
@@ -376,9 +432,11 @@ renderer.setAnimationLoop(() => {
   else if (lot) $('lot').textContent = '区画 ' + lot.name;
   if (ready && !overhead) drawMini();
   scene.fog.far = overhead ? 900 : 450;
+  sunDisc.visible = !overhead && sunDir.y > -0.05;
+  sunDisc.position.copy(camera.position).addScaledVector(sunDir, 600);
   renderer.render(scene, overhead ? top : camera);
 });
-window.__walk = {pos, keys, goToLot, lots, scene, setYaw: v => yaw = v};
+window.__walk = {pos, keys, sunDir, updateSun, goToLot, lots, scene, setYaw: v => yaw = v};
 </script>
 </body>
 </html>
