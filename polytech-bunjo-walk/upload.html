@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>家を置く｜ポリテク分譲区画</title>
+<style>
+body{margin:0 auto;max-width:520px;padding:20px 16px;font-family:system-ui,sans-serif;line-height:1.7;color:#14283c;background:#f4f7ef}
+h1{font-size:22px}h2{font-size:17px;margin-top:28px}
+label{display:block;margin-top:14px;font-weight:bold}
+select,input{display:block;width:100%;box-sizing:border-box;font-size:16px;padding:8px;margin-top:4px}
+button{font-size:16px;padding:10px 20px;border:0;border-radius:8px;background:#ffd966;font-weight:bold;cursor:pointer}
+form button{margin-top:20px;width:100%}
+li{margin:8px 0}li button{font-size:13px;padding:4px 10px;margin-left:8px;background:#ddd}
+.note{font-size:13px;background:#fff;border-radius:8px;padding:10px 14px}
+#msg{font-weight:bold}
+</style>
+</head>
+<body>
+<p><a href="./">← 分譲地を歩く</a></p>
+<h1>番地を指定して家を置く</h1>
+<p class="note">置いた家は<b>この端末のこのブラウザにだけ</b>表示されます。ほかの人には見えず、データはどこにも送信されません。</p>
+<form id="form">
+<label>番地<select id="lot" required></select></label>
+<label>家のデータ（.glb、30MBまで）<input id="file" type="file" accept=".glb,model/gltf-binary" required></label>
+<label>向き（上から見て時計回りに回す）<select id="turn">
+<option value="0">そのまま</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option>
+</select></label>
+<button>この番地に置く</button>
+</form>
+<p id="msg" role="status"></p>
+<h2>置いた家</h2>
+<ul id="list"></ul>
+<h2>データの作り方</h2>
+<p>3Dマイホームデザイナー：「ファイル」→「エクスポート」→「glTF/GLB」で、ファイルの種類に <b>GLB</b> を選んで保存します。区画の大きさは 12m × 16m です。</p>
+<script type="module">
+import {listHouses, saveHouse, removeHouse} from './store.js';
+const $ = id => document.getElementById(id);
+for (const [block, n] of [['A', 10], ['B', 8], ['C', 10], ['D', 8]])
+  for (let i = 1; i <= n; i++) $('lot').add(new Option(block + i));
+const say = text => $('msg').textContent = text;
+async function refresh() {
+  const houses = (await listHouses()).sort((a, b) => a.lot.localeCompare(b.lot, 'en', {numeric: true}));
+  $('list').replaceChildren(...houses.map(h => {
+    const li = document.createElement('li'), a = document.createElement('a'), del = document.createElement('button');
+    a.href = './#lot=' + h.lot;
+    a.textContent = `${h.lot}：${h.name}`;
+    del.textContent = '削除';
+    del.onclick = async () => { await removeHouse(h.lot); say(`${h.lot} の家を削除しました`); refresh(); };
+    li.append(a, del);
+    return li;
+  }));
+  if (!houses.length) $('list').textContent = 'まだありません';
+}
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const file = $('file').files[0];
+  if (!file) return say('ファイルを選んでください');
+  if (file.size > 30 * 1024 * 1024) return say('ファイルが大きすぎます（30MBまで）');
+  if (await file.slice(0, 4).text() !== 'glTF') return say('GLB形式のファイルではありません');
+  const lot = $('lot').value;
+  try {
+    await saveHouse({lot, name: file.name, turn: +$('turn').value, data: await file.arrayBuffer()});
+  } catch { return say('保存できませんでした（ブラウザの空き容量や設定を確認してください）'); }
+  say(`${lot} に置きました。下の一覧から見に行けます`);
+  refresh();
+};
+refresh().catch(() => say('このブラウザでは保存を使えません'));
+</script>
+</body>
+</html>

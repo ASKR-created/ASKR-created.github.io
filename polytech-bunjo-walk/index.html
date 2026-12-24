@@ -26,9 +26,10 @@ canvas{display:block}
 #vr{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:none;font-size:16px;padding:10px 20px;border:0;border-radius:8px;background:#ffd966;font-weight:bold;cursor:pointer;white-space:nowrap}
 #lamp{position:fixed;right:12px;top:100px;display:none;font-size:13px;padding:8px 12px;border:0;border-radius:8px;background:#fff;cursor:pointer}
 #lamp.lit{background:#ffd966;font-weight:bold}
+#upload{position:fixed;right:12px;top:184px;font-size:13px;padding:8px 12px;border-radius:8px;background:#fff;color:#14283c;text-decoration:none}
 #tilt{position:fixed;right:12px;top:142px;display:none;font-size:13px;padding:8px 12px;border:0;border-radius:8px;background:#fff;cursor:pointer}
 #tilt[aria-pressed=true]{background:#ffd966;font-weight:bold}
-body.map #pad,body.map #help,body.map #tilt,body.map #lamp{display:none !important}
+body.map #upload,body.map #pad,body.map #help,body.map #tilt,body.map #lamp{display:none !important}
 body.map #lot{top:56px}
 #mini{position:fixed;right:12px;bottom:12px;padding:6px;display:none}
 #mini canvas{display:block;width:clamp(130px,24vw,240px);height:auto;border-radius:4px}
@@ -42,6 +43,7 @@ body.map #mini{display:none !important}
 <div id="lot" class="panel"></div>
 <button id="view">番地メニュー</button>
 <div id="labels"></div>
+<a id="upload" href="upload.html">家を置く</a>
 <button id="vr">VRで見る</button>
 <button id="lamp">照明：自動</button>
 <button id="tilt" aria-pressed="false">向きで見る：オフ</button>
@@ -71,6 +73,7 @@ body.map #mini{display:none !important}
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {computeBoundsTree, acceleratedRaycast} from 'three-mesh-bvh';
+import {listHouses} from './store.js';
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;   // 当たり判定を速くする
 
@@ -295,13 +298,16 @@ function updateLamps() {
 // 例: [{"lot":"A3","file":"A3.glb","turn":180}]  turn は上から見て時計回りの角度
 async function placeHouses() {
   const res = await fetch('houses/houses.json', {cache: 'no-cache'});
-  if (!res.ok) return [];
   const problems = [];
-  for (const h of await res.json()) {
+  // この端末でアップロードした家は、同じ番地の家と入れ替える
+  const mine = await listHouses().catch(() => []);
+  const list = (res.ok ? await res.json() : []).filter(h => !mine.some(m => m.lot === h.lot));
+  for (const h of [...list, ...mine]) {
     const lot = lots.find(l => l.name === h.lot);
     if (!lot) { problems.push(`区画 ${h.lot} はありません`); continue; }
     try {
-      const model = (await new GLTFLoader().loadAsync('houses/' + h.file)).scene;
+      const loader = new GLTFLoader();
+      const model = (h.data ? await loader.parseAsync(h.data, '') : await loader.loadAsync('houses/' + h.file)).scene;
       for (const d of h.doors || []) if (!setupDoor(model, d)) problems.push(`区画 ${h.lot}：扉 ${d.part} がありません`);
       for (const [x, y, z] of h.lights || []) {
         const lamp = new THREE.PointLight(0xffd9a0, 6, 5, 1.5);
@@ -328,7 +334,7 @@ async function placeHouses() {
       if (size.x > lotSize.x + 0.1 || size.z > lotSize.z + 0.1)
         problems.push(`区画 ${h.lot}：家（${size.x.toFixed(1)}×${size.z.toFixed(1)}m）がはみ出しています`);
     } catch (e) {
-      problems.push(`区画 ${h.lot}：${h.file} を読み込めません`);
+      problems.push(`区画 ${h.lot}：${h.file || h.name} を読み込めません`);
     }
   }
   return problems;
@@ -370,6 +376,9 @@ new GLTFLoader().load('town.glb', gltf => {
     ? '左下の方向キー：移動<br>画面をドラッグ：見回す'
     : '方向キー / WASD：移動（Shiftで走る）<br>クリック：マウスで見回す（Escで解除）<br>ドラッグでも見回せます　V：番地メニュー';
   ready = true;
+  // upload.html の一覧から来たときは、その番地の前に立つ
+  const want = lots.find(l => l.name === new URLSearchParams(location.hash.slice(1)).get('lot'));
+  if (want) goToLot(want);
   placeHouses().catch(e => [`houses.json を読み込めません: ${e.message}`]).then(problems => {
     for (const p of problems) $('help').append(document.createElement('br'), '⚠ ' + p);
   });
