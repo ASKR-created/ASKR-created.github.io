@@ -68,6 +68,62 @@ body.map #mini{display:none !important}
 <path class="arrow" data-dir="right" d="M86 50l-14 9V41z"/>
 </svg>
 </div>
+<style>
+#inspect{width:94vw;height:88dvh;max-width:1440px;max-height:900px;padding:0;border:0;border-radius:16px;background:#f4f6f7;color:#14283c;box-shadow:0 20px 70px #0005}
+#inspect::backdrop{background:#102438db}
+#inspect[open]{display:grid;grid-template-columns:58% 42%;grid-template-rows:minmax(0,1fr)}
+#orbit{position:relative;overflow:hidden;background:#14283c}
+#orbit canvas{width:100%!important;height:100%!important;pointer-events:none}
+#orbit strong,#spin{position:absolute;left:14px;border-radius:8px;background:#102438e6;color:white;padding:9px 14px}
+#orbit strong{top:14px;font-size:20px}
+#spin{bottom:74px;font-size:14px!important}
+#viewModes{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);width:min(94%,370px);display:flex;gap:4px;padding:4px;border-radius:12px;background:#102438ed}
+#viewModes button{flex:1;background:transparent;color:white;white-space:nowrap;padding:0 4px;font-size:clamp(12px,2.4vw,16px)!important}
+#viewModes button[aria-pressed=true]{background:#ffd966;color:#14283c}
+#viewModes button:disabled{opacity:.55;cursor:default}
+@media(max-height:490px){#spin{left:auto;right:10px;top:12px;bottom:auto}#orbit strong{font-size:14px;left:8px;max-width:51%}}
+#inspect button{font:inherit;font-weight:650;cursor:pointer;border:none;min-height:44px;border-radius:8px}
+#details{padding:clamp(10px,2vw,30px);display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
+#details h2{margin:0;font-size:clamp(15px,1.7vw,23px)}
+#sheet{flex:1;min-height:0;background:white;border:1px solid #dae1e5;border-radius:10px;padding:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px}
+#sheet img,#sheet canvas{object-fit:contain;min-height:0;width:100%;height:100%}
+#sheet [hidden]{display:none}
+#sheet small{text-align:center;color:#476071;font-size:clamp(11px,1vw,14px)}
+#actions{display:grid;grid-template-columns:1.2fr 1fr;gap:10px}
+#travel{background:#ffd966;color:#14283c}
+#returnMap{background:#dae3ea;color:#14283c}
+#inspect button:hover{filter:brightness(.92)}
+@media(orientation:portrait){
+#inspect[open]{grid-template-columns:100%;grid-template-rows:46% 54%;height:95dvh}
+#details{gap:6px}
+}
+</style>
+<style>
+#sheet img{cursor:zoom-in}
+#enlarge{float:right;background:#dbece8;color:#174e48;padding:0 14px}
+#inspect h2{line-height:44px}
+#largeBoard{background:#132536;border:0;padding:0;width:98vw;height:96dvh;max-width:98vw;max-height:96dvh;border-radius:10px;color:white}
+#largeBoard::backdrop{background:#09131feb}
+#largeBoard header{display:flex;align-items:center;justify-content:flex-end;gap:8px;height:54px;padding:0 10px}
+#largeBoard button{height:40px;min-width:44px;border:none;border-radius:7px;cursor:pointer;font:inherit}
+#boardScroll{height:calc(100% - 54px);overflow:auto;touch-action:pan-x pan-y}
+#boardScroll img{display:block;margin:auto;object-fit:contain}
+</style>
+<dialog id="largeBoard" aria-label="プレゼンボード拡大表示">
+<header><button id="minus" aria-label="縮小">−</button><span id="ratio"></span><button id="plus" aria-label="拡大">＋</button><button id="fitBoard">全体</button><button id="closeBoard">閉じる</button></header>
+<div id="boardScroll"><img id="largeImage" alt="住宅プレゼンボード"></div></dialog>
+<dialog id="inspect" aria-labelledby="address">
+  <section id="orbit"><strong id="address"></strong><button id="spin">一時停止</button>
+    <div id="viewModes" role="group" aria-label="プレビューの視点">
+      <button id="outside" aria-pressed="true">外観から観る</button>
+      <button id="inside" aria-pressed="false" disabled>内観から観る</button>
+    </div></section>
+  <section id="details">
+    <h2><button id="enlarge" hidden>拡大</button>プレゼンボード</h2>
+    <div id="sheet"><canvas id="siteMap" aria-label="選択区画の位置図（上が北）"></canvas><small id="siteNote"></small></div>
+    <div id="actions"><button id="travel">移動</button><button id="returnMap" autofocus>戻る</button></div>
+  </section>
+</dialog>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -335,7 +391,12 @@ async function placeHouses() {
       const to = lot.box.getCenter(new THREE.Vector3());
       house.position.set(to.x - c.x, lot.box.max.y - box.min.y, to.z - c.z);
       scene.add(house);
+      lot.houseHeight = size.y;
+      lot.board = h.board;
+
       house.updateMatrixWorld(true);
+      lot.findInside = () => indoorView(model, meshes, points);
+      if (selected === lot) { updateAddress(); showBoard(lot); }
       house.traverse(o => { if (o.isMesh) { o.material.side = THREE.DoubleSide; o.castShadow = o.receiveShadow = true; solids.push(o);
         if (o.material.emissive?.getHex() && !glows.includes(o.material)) glows.push(o.material); } });
       updateLamps();
@@ -390,6 +451,8 @@ new GLTFLoader().load('town.glb', gltf => {
   const want = lots.find(l => l.name === new URLSearchParams(location.hash.slice(1)).get('lot'));
   if (want) goToLot(want);
   placeHouses().catch(e => [`houses.json を読み込めません: ${e.message}`]).then(problems => {
+    loadingHouses = false;
+    if (selected) updateAddress();
     for (const p of problems) $('help').append(document.createElement('br'), '⚠ ' + p);
   });
 }, undefined, err => { $('help').textContent = 'モデルを読み込めませんでした: ' + err.message; });
@@ -424,7 +487,7 @@ function addLabel(tag, text, point) {
 }
 function buildMenu(river) {
   for (const lot of [...lots].sort((a, b) => a.name.localeCompare(b.name, 'en', {numeric: true}))) {
-    addLabel('button', lot.name, lot.box.getCenter(new THREE.Vector3())).onclick = () => goToLot(lot);
+    addLabel('button', lot.name, lot.box.getCenter(new THREE.Vector3())).onclick = () => previewLot(lot);
   }
   const area = lotArea(), mid = area.getCenter(new THREE.Vector3());
   if (river) addLabel('span', '川', new THREE.Box3().setFromObject(river).getCenter(new THREE.Vector3()).setZ(mid.z));
@@ -504,6 +567,187 @@ function drawMini() {
 }
 
 // 区画の南北のうち道路がある側に立ち、区画のほうを向く
+// 番地選択中も歩行位置・視線は保存し、プレビュー専用カメラだけを動かす。
+const inspect = $('inspect'), orbitCamera = new THREE.PerspectiveCamera(43,1,.15,950);
+const edge = new THREE.Mesh(new THREE.RingGeometry(.97,1,4,1,Math.PI/4),
+  new THREE.MeshBasicMaterial({color:0xffc323,side:THREE.DoubleSide}));
+edge.rotation.x = -Math.PI/2;
+edge.visible = false;
+scene.add(edge);
+let loadingHouses = true;
+let selected = null, spinning = true, angle = 0, lastTick = 0;
+const focusPoint = new THREE.Vector3();
+let zoom = 1;
+function scaleBoard(value) {
+  zoom = Math.min(6,Math.max(1,value));
+  const img = $('largeImage'), pane = $('boardScroll');
+  const k = zoom * Math.min(pane.clientWidth/img.naturalWidth,pane.clientHeight/img.naturalHeight);
+  img.style.width = img.naturalWidth*k+'px';
+  img.style.height = img.naturalHeight*k+'px';
+  img.style.marginTop = Math.max(0,(pane.clientHeight-img.naturalHeight*k)/2)+'px';
+  $('ratio').textContent = (zoom*100)+'%';
+}
+$('enlarge').onclick = () => {
+  const img = $('largeImage');
+  img.onload = () => scaleBoard(1);
+  img.src = $('sheet').querySelector('img').src;
+  $('largeBoard').showModal();
+  if (img.naturalWidth) scaleBoard(1);
+};
+$('minus').onclick = () => scaleBoard(zoom-.5);
+$('plus').onclick = () => scaleBoard(zoom+.5);
+$('fitBoard').onclick = () => scaleBoard(1);
+$('closeBoard').onclick = () => $('largeBoard').close();
+addEventListener('resize',()=>{if ($('largeBoard').open) scaleBoard(zoom)});
+function showBoard(lot) {
+  $('enlarge').hidden = true;
+  const map = $('siteMap'), note = $('siteNote'), b = lot.box;
+  $('sheet').querySelector('img')?.remove();
+  map.hidden = note.hidden = false;
+  map.width = base.width; map.height = base.height;
+  const ctx = map.getContext('2d');
+  ctx.drawImage(base,0,0);
+  const [x,y] = toMini(b.min.x,b.min.z), [r,t] = toMini(b.max.x,b.max.z);
+  ctx.fillStyle = '#ffd966'; ctx.fillRect(x,y,r-x,t-y);
+  ctx.strokeStyle = '#14283c'; ctx.lineWidth = 3; ctx.strokeRect(x,y,r-x,t-y);
+  ctx.fillStyle = '#14283c'; ctx.font = 'bold 16px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText(lot.name,(x+r)/2,(y+t)/2+5);
+  const w = +(b.max.x-b.min.x).toFixed(2), d = +(b.max.z-b.min.z).toFixed(2);
+  note.textContent = 'ボード未登録 ・ 位置図（上が北） ｜ '+w+' × '+d+' m ・ '+Math.round(w*d)+' m²';
+  // 公開住宅の例：houses.json に "board":"A3.jpg" を追加し houses/ に画像を置く。
+  if (!lot.board) return;
+  const img = new Image();
+  img.alt = lot.name+' プレゼンボード';
+  img.onload = () => {
+    if (selected !== lot || !img.isConnected) return;
+    map.hidden = note.hidden = true;
+    img.hidden = false;
+    $('enlarge').hidden = false;
+    img.onclick = () => $('enlarge').click();
+  };
+  img.onerror = () => { if (img.isConnected) note.textContent = note.textContent.replace('ボード未登録','画像読込エラー'); };
+  img.hidden = true;
+  $('sheet').append(img);
+  img.src = 'houses/'+lot.board;
+}
+// 住宅内の照明候補の下で床・天井と周囲の空きを確認する。座標は配置後のワールド座標。
+function indoorView(model, meshes, points) {
+  const ray = new THREE.Raycaster();
+  ray.firstHitOnly = true;
+  function depth(p, x, y, z, limit) {
+    ray.set(p,new THREE.Vector3(x,y,z));
+    ray.far = limit;
+    return ray.intersectObjects(meshes,false)[0]?.distance ?? Infinity;
+  }
+  let best = null;
+  for (const xyz of points) {
+    const eye = model.localToWorld(new THREE.Vector3(...xyz));
+    eye.y -= .35;
+    const floor = depth(eye,0,-1,0,3.5);
+    if (!Number.isFinite(floor) || floor < 1.55) continue;
+    eye.y += EYE-floor;
+    const ceiling = depth(eye,0,1,0,2.6);
+    if (!Number.isFinite(ceiling) || ceiling < .42) continue;
+    const spans = Array.from({length:24}, (_,i)=>{
+      const a = i*Math.PI/12;
+      return depth(eye,Math.sin(a),0,Math.cos(a),14);
+    });
+    if (Math.min(...spans)<.48 || spans.filter(Number.isFinite).length<17) continue;
+    const d = i => Math.min(8,spans[(i+24)%24]);
+    for (let i=0;i<24;i++) {
+      const score = d(i)+.6*(d(i-1)+d(i+1))+.4*(d(i-2)+d(i+2))+
+        Math.min(...spans)-eye.y*.75;
+      if (!best || score>best.score) best = {eye,heading:i*Math.PI/12,score};
+    }
+  }
+  return best;
+}
+let indoor = false, outsideAngle = 0, insideAngle = 0;
+function switchViewMode(inside) {
+  if (!selected || inside && !selected.inside) return;
+  if (indoor) insideAngle = angle;
+  else outsideAngle = angle;
+  indoor = inside;
+  angle = indoor ? insideAngle : outsideAngle;
+  edge.visible = !indoor;
+  lastTick = performance.now();
+  $('outside').setAttribute('aria-pressed',String(!indoor));
+  $('inside').setAttribute('aria-pressed',String(indoor));
+  updateAddress();
+}
+$('inside').onclick = () => switchViewMode(true);
+$('outside').onclick = () => switchViewMode(false);
+function updateAddress() {
+  if (selected.findInside && selected.inside === undefined) {
+    selected.inside = selected.findInside();
+    insideAngle = selected.inside?.heading || 0;
+  }
+  $('inside').disabled = !selected.inside;
+  $('inside').title = selected.inside ? '' : selected.houseHeight ? '室内の視点を確保できません' : loadingHouses ? '住宅を確認中' : '住宅未配置';
+  $('address').textContent = '区画 '+selected.name+(loadingHouses && !selected.houseHeight ? '　住宅を確認中…' : '');
+}
+function previewLot(lot) {
+  selected = lot;
+  keys.clear();
+  drag = null;
+  indoor = false; angle = .48; spinning = true;
+  insideAngle = lot.inside?.heading || 0;
+  switchViewMode(false);
+  $('spin').textContent = '一時停止';
+  const b = lot.box;
+  b.getCenter(focusPoint);
+  focusPoint.y = b.max.y;
+  edge.position.copy(focusPoint);
+  edge.position.y += .08;
+  edge.scale.set((b.max.x-b.min.x)/Math.SQRT2,(b.max.z-b.min.z)/Math.SQRT2,1);
+  edge.visible = true;
+  showBoard(lot);
+  $('orbit').prepend(cv);
+  inspect.showModal();
+}
+function drawOrbit() {
+  const width = cv.clientWidth, height = cv.clientHeight;
+  if (!width || !height) return;
+  if (cv.width !== Math.floor(width*renderer.getPixelRatio()) || cv.height !== Math.floor(height*renderer.getPixelRatio()))
+    renderer.setSize(width,height,false);
+  const now = performance.now();
+  if (spinning) angle += Math.min(250,now-lastTick)*Math.PI/12000;
+  lastTick = now;
+  const a = width/height;
+  orbitCamera.aspect = a;
+  orbitCamera.fov = indoor ? 75 : 43;
+  orbitCamera.updateProjectionMatrix();
+  if (indoor) {
+    const p = selected.inside.eye;
+    orbitCamera.position.copy(p);
+    orbitCamera.lookAt(p.x+Math.sin(angle),p.y-.12,p.z+Math.cos(angle));
+    renderer.render(scene,orbitCamera);
+    return;
+  }
+  const distance = 29 / Math.min(1,a);
+  const y = focusPoint.y + Math.min(5,(selected.houseHeight || 0)*.38);
+  orbitCamera.position.set(focusPoint.x+Math.sin(angle)*distance*.76,
+    y+distance*.65,focusPoint.z+Math.cos(angle)*distance*.76);
+  orbitCamera.lookAt(focusPoint.x,y,focusPoint.z);
+  renderer.render(scene,orbitCamera);
+}
+function leavePreview(move) {
+  const lot = selected;
+  selected = null;
+  edge.visible = false;
+  inspect.close();
+  document.body.prepend(cv);
+  renderer.setSize(innerWidth,innerHeight);
+  if (move) goToLot(lot);
+}
+$('spin').onclick = () => {
+  spinning = !spinning;
+  $('spin').textContent = spinning ? '一時停止' : '回転を再開';
+};
+$('travel').onclick = () => leavePreview(true);
+$('returnMap').onclick = () => leavePreview(false);
+inspect.oncancel = e => { e.preventDefault(); leavePreview(false); };
+
 function goToLot(lot) {
   const x = (lot.box.min.x + lot.box.max.x) / 2;
   for (const [z, facing] of [[lot.box.min.z - 3, Math.PI], [lot.box.max.z + 3, 0]]) {
@@ -523,6 +767,7 @@ function goToLot(lot) {
 
 const keys = new Set();
 addEventListener('keydown', e => {
+  if (selected) return;
   if (e.code === 'KeyV' && !e.repeat) toggleView();
   if (e.code === 'KeyE' && !e.repeat && !overhead) useDoor();
   if (e.code === 'KeyL' && !e.repeat) cycleLamps();
@@ -726,6 +971,8 @@ let lampTimer = 0;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
   const vr = renderer.xr.isPresenting;
+  if ($('largeBoard').open && !vr) {lastTick = performance.now(); return;}
+  if (selected && !vr) return drawOrbit();
   if (ready && vr) moveVR(dt);
   else if (ready && !overhead) {
     const k = c => keys.has(c) ? 1 : 0;
@@ -745,7 +992,7 @@ renderer.setAnimationLoop(() => {
   if ((lampTimer += dt) > 0.5) { lampTimer = 0; pickLamps(); }
   const lot = lots.find(l => pos.x >= l.box.min.x && pos.x <= l.box.max.x && pos.z >= l.box.min.z && pos.z <= l.box.max.z);
   $('lot').style.display = lot || overhead ? 'block' : 'none';
-  if (overhead) $('lot').textContent = '番地を選んでください';
+  if (overhead) $('lot').textContent = '番地を選んでプレビュー';
   else if (lot) $('lot').textContent = '区画 ' + lot.name;
   if (ready && !overhead) drawMini();
   scene.fog.far = overhead ? 900 : 450;
@@ -757,3 +1004,4 @@ window.__walk = {cycleLamps, getView: () => [yaw, pitch], enterVR, renderer, cam
 </script>
 </body>
 </html>
+
