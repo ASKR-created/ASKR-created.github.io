@@ -25,7 +25,7 @@ body.map #extras{display:flex;align-items:center;gap:9px}
 <div id="extraList"><article>
 <button class="poster" data-file="Nakagin_Walk_v7.html"><img loading="lazy" src="bonus/Nakagin_Tour_v7.jpg" alt="共用廊下・渡り廊下・階段・代表室"><strong>中銀カプセルタワービル</strong><small>東京・銀座　／　1972年</small><small>渡り廊下やカプセル室を歩いて見学できます。一部は推定による再現です。</small></button>
 <button data-file="Nakagin_Walk_v7.html">見学する →</button><button class="lite" data-file="Nakagin_Walk_Lite_v7.html">軽量版</button>
-</article></div></dialog><script>const $=id=>document.getElementById(id),keys=new Set();
+<a style="grid-column:1/-1;display:block;border-radius:10px;padding:13px;text-align:center;background:#123044;color:white;font-weight:bold;text-decoration:none" href="bonus/Nakagin_Walk_Lite_v7.html?v=32" target="_blank" rel="noopener">スマホ・VRで見学 ↗</a><small style="grid-column:1/-1">軽量版を別タブで開きます。場所を選んで「視点・VR」を押してください。</small></article></div></dialog><script>const $=id=>document.getElementById(id),keys=new Set();
 const extra=$('extraBox'), back=$('extraBack'), heading=$('extraTitle'), original=heading.textContent;
 let lastCard;
 $('extras').onclick=()=>{keys.clear();extra.showModal()};
@@ -41,8 +41,8 @@ for(const card of $('extraList').querySelectorAll('[data-file]'))card.onclick=()
  lastCard=card;
  const frame=document.createElement('iframe');
  frame.title=card.closest('article').querySelector('strong').textContent;
- frame.setAttribute('sandbox','allow-scripts allow-pointer-lock');
- frame.src='bonus/'+card.dataset.file;
+ frame.allow='accelerometer; gyroscope; magnetometer; xr-spatial-tracking; fullscreen';
+ frame.src='bonus/'+card.dataset.file+'?v=32';
  heading.textContent=frame.title;back.textContent='一覧に戻る';
  extra.classList.add('playing');extra.append(frame);back.focus()
 };
