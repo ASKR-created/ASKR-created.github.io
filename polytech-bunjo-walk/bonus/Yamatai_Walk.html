@@ -42,7 +42,7 @@ const $=id=>document.getElementById(id), T=THREE, V=T.Vector3, S=new T.Scene(),c
  console.warn('WebGL unavailable; using Canvas 3D fallback');
  const canvas=document.createElement('canvas'),g=canvas.getContext('2d');let width=1,height=1,cache=new Map();
  const fallback={domElement:canvas,shadowMap:{},setPixelRatio(){},setSize(w,h){const scale=Math.min(1,680/w,680/h);width=canvas.width=Math.round(w*scale);height=canvas.height=Math.round(h*scale);canvas.style.width=w+'px';canvas.style.height=h+'px'},render(scene,camera){
- camera.updateMatrixWorld(true);const e=camera.matrixWorldInverse.elements,f=height/(2*Math.tan(camera.fov*Math.PI/360)),hw=width/2,hh=height/2;
+ scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);const e=camera.matrixWorldInverse.elements,f=height/(2*Math.tan(camera.fov*Math.PI/360)),hw=width/2,hh=height/2;
  const horizon=Math.max(0,Math.min(height,hh-f*Math.tan(camera.rotation.x)));
  let sky=g.createLinearGradient(0,0,0,Math.max(1,horizon));sky.addColorStop(0,'#4d99ad');sky.addColorStop(1,'#f5e0b6');g.fillStyle=sky;g.fillRect(0,0,width,height);
  g.fillStyle='#a9a365';g.fillRect(0,map?0:horizon,width,height);
@@ -52,10 +52,10 @@ const $=id=>document.getElementById(id), T=THREE, V=T.Vector3, S=new T.Scene(),c
  for(const mesh of scene.children){if(!mesh.visible||!mesh.isMesh)continue;const geo=mesh.geometry,a=geo.attributes.position,c=geo.attributes.color;
  if(!c){if(mesh.geometry.type==='OctahedronGeometry'){let q=transform(mesh.position.x,mesh.position.y,mesh.position.z);if(q[2]>.1){let p=project(q);markers.push([p[0],p[1],Math.max(3,f*.25/q[2])])}}continue}
  let data=cache.get(mesh);if(!data){const col=c.array,n=geo.attributes.normal.array,idx=geo.index.array,faces=[];let step=mesh.name==='Paths and grass'?2:1;for(let j=0;j<idx.length;j+=3*step){let k=idx[j],l=k*3,sh=.7+.3*Math.abs(n[l+1])+.12*Math.max(0,-n[l]);let rgb=[col[l],col[l+1],col[l+2]].map(x=>Math.min(255,Math.round(x*sh)));faces.push([k,idx[j+1],idx[j+2],rgb])}data={faces,p:a.array};cache.set(mesh,data)}
- const p=data.p,view=new Float32Array(p.length);for(let j=0;j<p.length;j+=3){const x=p[j],y=p[j+1],z=p[j+2];view[j]=e[0]*x+e[4]*y+e[8]*z+e[12];view[j+1]=e[1]*x+e[5]*y+e[9]*z+e[13];view[j+2]=-(e[2]*x+e[6]*y+e[10]*z+e[14])}
+ const p=data.p,view=new Float32Array(p.length),m=mesh.matrixWorld.elements;for(let j=0;j<p.length;j+=3){const a=p[j],b=p[j+1],c=p[j+2],x=m[0]*a+m[4]*b+m[8]*c+m[12],y=m[1]*a+m[5]*b+m[9]*c+m[13],z=m[2]*a+m[6]*b+m[10]*c+m[14];view[j]=e[0]*x+e[4]*y+e[8]*z+e[12];view[j+1]=e[1]*x+e[5]*y+e[9]*z+e[13];view[j+2]=-(e[2]*x+e[6]*y+e[10]*z+e[14])}
  for(const [a,b,c,color] of data.faces){const A=a*3,B=b*3,C=c*3;const z1=view[A+2],z2=view[B+2],z3=view[C+2];if(Math.max(z1,z2,z3)<.12||Math.min(z1,z2,z3)>150)continue;
  let pts=[[view[A],view[A+1],z1],[view[B],view[B+1],z2],[view[C],view[C+1],z3]];if(Math.min(z1,z2,z3)<.12){let clipped=[];for(let i=0;i<3;i++){let u=pts[i],v=pts[(i+1)%3],inside=u[2]>=.12,next=v[2]>=.12;if(inside)clipped.push(u);if(inside!==next){let t=(.12-u[2])/(v[2]-u[2]);clipped.push([u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t,.12])}}pts=clipped;if(pts.length<3)continue}
- const q=pts.map(project),xs=q.map(x=>x[0]),ys=q.map(x=>x[1]);if(Math.max(...xs)<0||Math.min(...xs)>width||Math.max(...ys)<0||Math.min(...ys)>height)continue;if(Math.max(...xs)-Math.min(...xs)<.55||Math.max(...ys)-Math.min(...ys)<.55)continue;const depth=(z1+z2+z3)/3, fog=map?0:Math.min(.7,Math.max(0,(depth-25)/110));const rgb=color.map((v,i)=>Math.round(v*(1-fog)+[239,220,180][i]*fog));const layer=Math.max(p[A+1],p[B+1],p[C+1])<.08&&Math.min(p[A+1],p[B+1],p[C+1])>-.4?(mesh.name==='Landscape'?0:1):2;faces.push({q,depth,layer,color:'rgb('+rgb.join(',')+')'});
+ const q=pts.map(project),xs=q.map(x=>x[0]),ys=q.map(x=>x[1]);if(Math.max(...xs)<0||Math.min(...xs)>width||Math.max(...ys)<0||Math.min(...ys)>height)continue;if(Math.max(...xs)-Math.min(...xs)<.55||Math.max(...ys)-Math.min(...ys)<.55)continue;const depth=(z1+z2+z3)/3, fog=map?0:Math.min(.7,Math.max(0,(depth-25)/110));const rgb=color.map((v,i)=>Math.round(v*(1-fog)+[239,220,180][i]*fog));const layer=!mesh.name.startsWith('Villager_')&&Math.max(p[A+1],p[B+1],p[C+1])<.08&&Math.min(p[A+1],p[B+1],p[C+1])>-.4?(mesh.name==='Landscape'?0:1):2;faces.push({q,depth,layer,color:'rgb('+rgb.join(',')+')'});
  }}
  faces.sort((a,b)=>a.layer-b.layer||b.depth-a.depth);for(const face of faces){g.fillStyle=face.color;g.beginPath();g.moveTo(...face.q[0]);for(let i=1;i<face.q.length;i++)g.lineTo(...face.q[i]);g.closePath();g.fill()}
  for(const [x,y,s] of markers){g.fillStyle='#ffda57';g.beginPath();g.moveTo(x,y-s);g.lineTo(x+s,y);g.lineTo(x,y+s);g.lineTo(x-s,y);g.closePath();g.fill()}
@@ -67,7 +67,18 @@ const $=id=>document.getElementById(id), T=THREE, V=T.Vector3, S=new T.Scene(),c
 document.body.prepend(r.domElement);r.setPixelRatio(Math.min(1.6,devicePixelRatio));r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=true;
 const sun=new T.DirectionalLight(0xffdfac,.84);sun.position.set(-32,39,19);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-43,right:43,top:43,bottom:-43,near:1,far:125});sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00035;sun.shadow.normalBias=.03;S.add(sun,new T.HemisphereLight(0xfff6e5,0xc0a27f,.81));S.fog=new T.FogExp2(0xffe7bb,.018);
 let sky=new T.Mesh(new T.SphereGeometry(180,40,24),new T.ShaderMaterial({side:T.BackSide,vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 v;void main(){vec3 d=normalize(v);float a=distance(d,normalize(vec3(-.48,.27,-1.)));gl_FragColor=vec4(mix(vec3(1.,.89,.69),vec3(.23,.62,.72),smoothstep(-.06,.6,d.y))+vec3(1.,.72,.36)*(.22*exp(-a*5.)+1.-smoothstep(.049,.052,a)),1.);}'}));S.add(sky)
-const pi=Math.PI, blocks=[[0,-21,5.45,3.4],[0,-16.400000000000002,0.85,1.6],[0,-21,3.45,2.2],[0,-15.399999999999999,0.85,3.8],[-15,-12,2.95,2.4],[-15,-8.6,0.85,1.4],[-9,-12,2.45,2.4],[-9,-8.7,0.85,1.3],[-10,14,2.1,2.05],[-20,-21,1.95,1.9],[-15.5,-15,12.5,0.25],[10,14,2.1,2.05],[20,-21,1.95,1.9],[15.5,-15,12.5,0.25],[-9,1,3.15,3.4],[-17,0,3.15,3.4],[10,0,3.15,3.4],[18,1,3.15,3.4],[-19,13,3.15,3.4],[19,14,3.15,3.4],[13,-11,3.15,3.4],[9,21,2.85,3.5],[15,21,2.85,3.5],[21,21,2.85,3.5],[5,16,0.36,0.36],[-8,5,0.36,0.36],[10,-6,0.36,0.36],[0,-13,0.36,0.36]], npc=[[5,16,"稲穂","今年いちばん重い穂だよ。来年も、田に水が満ちますように。"],[-8,5,"土器","火から下ろしたばかりの器さ。両手で底を支えておくれ。"],[10,-6,"勾玉","川の石を、月の形に磨いたよ。祭殿に届けてくれるかい。"],[0,-13,"祭殿","卑弥呼さまに、皆の祈りを届けましょう。"]];
+const pi=Math.PI, blocks=[[0,-21,5.45,3.4],[0,-16.400000000000002,0.85,1.6],[0,-21,3.45,2.2],[0,-15.399999999999999,0.85,3.8],[-15,-12,2.95,2.4],[-15,-8.6,0.85,1.4],[-9,-12,2.45,2.4],[-9,-8.7,0.85,1.3],[-10,14,2.1,2.05],[-20,-21,1.95,1.9],[-15.5,-15,12.5,0.25],[10,14,2.1,2.05],[20,-21,1.95,1.9],[15.5,-15,12.5,0.25],[-9,1,3.15,3.4],[-17,0,3.15,3.4],[10,0,3.15,3.4],[18,1,3.15,3.4],[-19,13,3.15,3.4],[19,14,3.15,3.4],[13,-11,3.15,3.4],[9,21,2.85,3.5],[15,21,2.85,3.5],[21,21,2.85,3.5]], npc=[[5,16,"稲穂","今年いちばん重い穂だよ。来年も、田に水が満ちますように。"],[-8,5,"土器","火から下ろしたばかりの器さ。両手で底を支えておくれ。"],[10,-6,"勾玉","川の石を、月の形に磨いたよ。祭殿に届けてくれるかい。"],[0,-13,"祭殿","卑弥呼さまに、皆の祈りを届けましょう。"]];
+// Independent walking agents. Routes stay on the cleared, level village paths.
+const routes=[
+ [[5,16],[3,20],[0,20],[-3,16],[-3,10],[2,10],[5,12]],
+ [[-8,5],[-5,6],[-4,2],[-4,-4],[-7,-5],[-11,-5],[-11,-3.2],[-5,-3.2],[-5,5.2],[-8,6]],
+ [[10,-6],[7,-6],[6,-3],[5,2],[5,6],[9,6],[12,6],[10,7],[6,7],[5,2],[6,-3],[7,-6]],
+ [[0,-10.8],[-3,-11],[-3,-8],[0,-6],[3,-8],[3,-11]]
+];
+const actorData=[[-.25,1.05],[.30,.98],[-.32,1.02],[.06,1.01]];
+const actors=[];
+let talking=-1,shadowClock=0;
+const npcNames=['Villager_Rice_Farmer','Villager_Pottery_Artisan','Villager_Jade_Craftsman','Villager_Ritual_Elder'];
 let pins=[],got=new Set,done=false,map=false,near=-1,keys={},dx=0,dy=0,yaw=0,pitch=.105,X=0,Z=23;
 npc.forEach(([x,z])=>{let pin=new T.Mesh(new T.OctahedronGeometry(.29),new T.MeshBasicMaterial({color:0xffda57}));pin.position.set(x,2.65,z);pins.push(pin);S.add(pin)});
 async function loadVillage(){
@@ -76,20 +87,74 @@ async function loadVillage(){
  if(v.getUint32(0,true)!==0x46546c67||v.getUint32(4,true)!==2)throw Error('GLB形式が不正です');
  const len=v.getUint32(12,true),doc=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,len))),base=28+len;
  function attr(id){const a=doc.accessors[id],b=doc.bufferViews[a.bufferView],ctor={5126:Float32Array,5121:Uint8Array,5123:Uint16Array,5125:Uint32Array}[a.componentType],size={SCALAR:1,VEC3:3,VEC4:4}[a.type];if(!ctor||!size||b.byteStride)throw Error('未対応のGLB属性');return new T.BufferAttribute(new ctor(buffer,base+(b.byteOffset||0)+(a.byteOffset||0),a.count*size),size,!!a.normalized)}
- for(const node of doc.nodes){if(node.mesh===undefined)continue;for(const p of doc.meshes[node.mesh].primitives){let g=new T.BufferGeometry();g.setAttribute('position',attr(p.attributes.POSITION));g.setAttribute('normal',attr(p.attributes.NORMAL));let a=attr(p.attributes.COLOR_0),rgb=new Uint8Array(a.count*3);for(let i=0;i<a.count;i++)rgb.set(a.array.subarray(i*4,i*4+3),i*3);g.setAttribute('color',new T.BufferAttribute(rgb,3,true));g.setIndex(attr(p.indices));let m=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));m.name=node.name;m.castShadow=!!node.extras?.castShadow;m.receiveShadow=true;S.add(m)}}
+ for(const node of doc.nodes){if(node.mesh===undefined)continue;for(const p of doc.meshes[node.mesh].primitives){let g=new T.BufferGeometry();g.setAttribute('position',attr(p.attributes.POSITION));g.setAttribute('normal',attr(p.attributes.NORMAL));let a=attr(p.attributes.COLOR_0),rgb=new Uint8Array(a.count*3);for(let i=0;i<a.count;i++)rgb.set(a.array.subarray(i*4,i*4+3),i*3);g.setAttribute('color',new T.BufferAttribute(rgb,3,true));g.setIndex(attr(p.indices));let m=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));m.name=node.name;m.castShadow=!!node.extras?.castShadow;m.receiveShadow=true;S.add(m);
+ const i=npcNames.indexOf(m.name);if(i>=0)setupActor(m,i);
+ }}
  r.shadowMap.needsUpdate=true;window.villageReady=true; if(window.canvasFallback)document.querySelector('header small').textContent='穂 の 祭 り ／ 軽量表示';
+}
+function setupActor(mesh,i){
+ const [x,z]=npc[i], [angle,scale]=actorData[i],c=Math.cos(angle),s=Math.sin(angle);
+ const g=mesh.geometry,p=g.attributes.position.array,n=g.attributes.normal.array;
+ for(let j=0;j<p.length;j+=3){
+  const X0=p[j]-x,Z0=p[j+2]-z;p[j]=c*X0-s*Z0;p[j+1]-=.02;p[j+2]=s*X0+c*Z0;
+  const nx=n[j],nz=n[j+2];n[j]=c*nx-s*nz;n[j+2]=s*nx+c*nz;
+ }
+ g.computeBoundingSphere();g.boundingSphere.radius+=.4;
+ const [sx,sz]=routes[i][0];mesh.position.set(sx,.02,sz);mesh.rotation.y=angle;
+ actors[i]={mesh,i,scale,base:p.slice(),norm:n.slice(),x:sx,z:sz,heading:angle,index:1,wait:1.2+i*.7,phase:i*1.4,gait:0,speed:[.85,.73,.88,.62][i]};
+}
+function walkPose(a,dt,moving){
+ const p=a.mesh.geometry.attributes.position,n=a.mesh.geometry.attributes.normal,base=a.base,ns=a.norm;
+ a.gait+=(Number(moving)-a.gait)*Math.min(1,dt*7);if(moving)a.phase+=dt*(a.speed/.48)*Math.PI*2;
+ const phase=a.phase,wave=Math.sin(phase),amp=(a.i===3?.14:.22)*a.gait,hip=.87*a.scale,knee=.44*a.scale;
+ for(let side=0;side<2;side++){
+   const ang=wave*amp*(side?1:-1),c=Math.cos(ang),s=Math.sin(ang);
+   // The first 626 vertices per leg are the respective leg, foot and sandal.
+   for(let i=side*626;i<(side+1)*626;i++){
+    const j=i*3,y=base[j+1]-hip,z=base[j+2];
+    p.array[j+1]=hip+y*c-z*s;p.array[j+2]=y*s+z*c;
+    n.array[j+1]=ns[j+1]*c-ns[j+2]*s;n.array[j+2]=ns[j+1]*s+ns[j+2]*c;
+   }
+ }
+ p.needsUpdate=true;n.needsUpdate=true;
+ a.mesh.position.y=.02+.018*a.gait*(1-Math.cos(phase*2));
+}
+function updateActors(dt){
+ let changed=false;
+ actors.forEach(a=>{
+  const i=a.i,dist=Math.hypot(X-a.x,Z-a.z),stop=(talking===i&&!dialog.hidden)||(!map&&dist<1.8);
+  let moving=false,desired=a.heading;
+  if(stop){desired=Math.atan2(X-a.x,Z-a.z)}
+  else if(a.wait>0){a.wait-=dt}
+  else{
+   let target=routes[i][a.index],vx=target[0]-a.x,vz=target[1]-a.z,d=Math.hypot(vx,vz);
+   if(d<.06){a.index=(a.index+1)%routes[i].length;a.wait=.45+(a.index%3)*.45}
+   else{
+    desired=Math.atan2(vx,vz);
+    let step=Math.min(d,a.speed*dt),nx=a.x+vx/d*step,nz=a.z+vz/d*step;
+    if(freeGround(nx,nz,.45)&&!actors.some(b=>b!==a&&Math.hypot(nx-b.x,nz-b.z)<.85)){a.x=nx;a.z=nz;moving=true;}
+    else{a.wait=.8;a.index=(a.index+1)%routes[i].length}
+   }
+  }
+  let turn=Math.atan2(Math.sin(desired-a.heading),Math.cos(desired-a.heading));
+  a.heading+=Math.max(-dt*3.2,Math.min(dt*3.2,turn));
+  a.mesh.position.x=a.x;a.mesh.position.z=a.z;a.mesh.rotation.y=a.heading;
+  npc[i][0]=a.x;npc[i][1]=a.z;pins[i].position.x=a.x;pins[i].position.z=a.z;
+  walkPose(a,dt,moving);changed=changed||moving||Math.abs(turn)>.01||a.gait>.01;
+ });
+ return changed;
 }
 let overlay=document.createElement('canvas');$('ui').prepend(overlay);let g=overlay.getContext('2d'),labels=npc.map(()=>{let d=document.createElement('div');d.style.cssText='position:absolute;transform:translate(-50%,-50%);font: 14px serif';$('ui').append(d);return d})
 function resize(){r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();overlay.width=innerWidth;overlay.height=innerHeight}
 onresize=resize;resize()
 let dialog=$('talk'),act=$('act'),task=$('task')
 function say(t){dialog.innerHTML=t+'<small>タップ / E で閉じる</small>';dialog.hidden=false;dx=dy=0}
-function use(){if(!dialog.hidden){dialog.hidden=true;return}if(map){toggle();return}if(near<0)return
-let [x,z,n,m]=npc[near];if(near==3){if(got.size<3)say('祭りの品がまだ足りません。<br>あと'+(3-got.size)+'人に会ってきてください。');else{done=true;say('<span style="color:gold">穂の祭り　完</span><br>'+m+'<br>稲穂を器に納め、勾玉を添えた。<br>祭殿から、豊作を願う歌が響いてくる。')}}else{got.add(near);say('<span style="color:gold">'+n+' を受け取った</span><br>'+m)}}
+function use(){if(!dialog.hidden){dialog.hidden=true;talking=-1;return}if(map){toggle();return}if(near<0)return
+talking=near;let [x,z,n,m]=npc[near];if(near==3){if(got.size<3)say('祭りの品がまだ足りません。<br>あと'+(3-got.size)+'人に会ってきてください。');else{done=true;say('<span style="color:gold">穂の祭り　完</span><br>'+m+'<br>稲穂を器に納め、勾玉を添えた。<br>祭殿から、豊作を願う歌が響いてくる。')}}else{got.add(near);say('<span style="color:gold">'+n+' を受け取った</span><br>'+m)}}
 dialog.onclick=act.onclick=use
-function toggle(){map=!map;dialog.hidden=true;$('mapBtn').textContent=map?'散策へ':'地図';dx=dy=0}
-$('mapBtn').onclick=toggle;$('info').onclick=()=>{if(map)toggle();say('<span style="color:gold">邪馬台国　穂の祭り</span><br>金の印を目指して村人３人から祭りの品を受け取り、北の祭殿へ。<br>左下の丸で移動、画面をドラッグして視点を変更。近づいたら「話す」を押します。<br>PC は WASD で移動、左右キーで旋回、E で会話、M で地図。<br><small>吉野ヶ里の復元建物を参考にした架空の集落です。</small>')}
-onkeydown=e=>{let k=e.code;keys[k]=1;if(e.repeat)return;if(k=='KeyM')toggle();if(k=='KeyE'||k=='Space'){e.preventDefault();use()}if(k=='Escape'){dialog.hidden=true;if(map)toggle()}}
+function toggle(){map=!map;dialog.hidden=true;talking=-1;$('mapBtn').textContent=map?'散策へ':'地図';dx=dy=0}
+$('mapBtn').onclick=toggle;$('info').onclick=()=>{if(map)toggle();say('<span style="color:gold">邪馬台国　穂の祭り</span><br>集落を歩く金の印の村人３人から祭りの品を受け取り、北の祭殿へ。<br>左下の丸で移動、画面をドラッグして視点を変更。近づいたら「話す」を押します。<br>PC は WASD で移動、左右キーで旋回、E で会話、M で地図。<br><small>吉野ヶ里の復元建物を参考にした架空の集落です。</small>')}
+onkeydown=e=>{let k=e.code;keys[k]=1;if(e.repeat)return;if(k=='KeyM')toggle();if(k=='KeyE'||k=='Space'){e.preventDefault();use()}if(k=='Escape'){dialog.hidden=true;talking=-1;if(map)toggle()}}
 onkeyup=e=>keys[e.code]=0;onblur=()=>{keys={};dx=dy=0}
 let pad=$('pad'),look=r.domElement
 pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);pad.onpointermove(e)}
@@ -98,11 +163,14 @@ pad.onlostpointercapture=()=>{dx=dy=0;pad.firstChild.style.transform=''}
 let lx,ly
 look.onpointerdown=e=>{if(map||!dialog.hidden)return use();look.setPointerCapture(e.pointerId);lx=e.clientX;ly=e.clientY}
 look.onpointermove=e=>{if(!look.hasPointerCapture(e.pointerId))return;yaw+=(e.clientX-lx)*.005;pitch=Math.max(-1.1,Math.min(1.2,pitch-(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY}
-function free(x,z){return Math.abs(x)<27.3&&Math.abs(z)<27.3&&!blocks.some(([a,b,w,d])=>Math.abs(x-a)<w+.32&&Math.abs(z-b)<d+.32)}
+function freeGround(x,z,pad=.32){return Math.abs(x)<27.3&&Math.abs(z)<27.3&&!blocks.some(([a,b,w,d])=>Math.abs(x-a)<w+pad&&Math.abs(z-b)<d+pad)}
+function free(x,z){return freeGround(x,z)&&!actors.some(a=>Math.hypot(x-a.x,z-a.z)<.65&&Math.hypot(x-a.x,z-a.z)<Math.hypot(X-a.x,Z-a.z))}
+
 let last=0,prev=""
-function tick(t){let dt=Math.min(.06,(t-last)/1000);last=t;let K=k=>keys[k]||0
+function tick(t){if(window.canvasFallback&&last&&t-last<135){requestAnimationFrame(tick);return}let dt=last?Math.min(.18,(t-last)/1000):0;last=t;let K=k=>keys[k]||0
 if(!map&&dialog.hidden){yaw+=(K('ArrowRight')-K('ArrowLeft'))*dt*2;let a=dx+K('KeyD')-K('KeyA'),b=dy+K('KeyS')-K('KeyW')+K('ArrowDown')-K('ArrowUp'),f=dt*5/Math.max(1,Math.hypot(a,b)),u=X+f*(a*Math.cos(yaw)-b*Math.sin(yaw)),v=Z+f*(a*Math.sin(yaw)+b*Math.cos(yaw));if(free(u,Z))X=u;if(free(X,v))Z=v}
-let state=[X,Z,yaw,pitch,map,got.size,done,dialog.hidden,innerWidth,innerHeight].join();if(state===prev){requestAnimationFrame(tick);return}prev=state;near=npc.findIndex(([x,z])=>Math.hypot(X-x,Z-z)<3.3)
+let animated=updateActors(dt);shadowClock+=dt;if(shadowClock>.25){r.shadowMap.needsUpdate=true;shadowClock=0}
+let state=[X,Z,yaw,pitch,map,got.size,done,dialog.hidden,innerWidth,innerHeight].join();if(!animated&&state===prev){requestAnimationFrame(tick);return}prev=state;near=npc.findIndex(([x,z])=>Math.hypot(X-x,Z-z)<3.3)
 pins.forEach((p,j)=>{p.visible=!map&&!got.has(j)&&(j!=3||got.size==3&&!done);p.position.y=2.7;p.rotation.y=.45})
 act.hidden=map||near<0||!dialog.hidden;task.hidden=!dialog.hidden;$('help').hidden=!dialog.hidden;$('mark').hidden=map||!dialog.hidden;pad.hidden=map||!dialog.hidden
 task.textContent=map?'北 ↑　赤い矢印が現在地':done?'祭りのあと　・　自由散策':near>=0?'◆ '+npc[near][2]+'　'+(got.has(near)?'受取済み':'話す'):got.size==3?'北の祭殿へ届ける':'祭りの品を集める　'+got.size+' / 3'
