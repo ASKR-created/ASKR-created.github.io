@@ -1,7 +1,7 @@
 (()=>{
 const root=new URL('.',document.currentScript.src), get=id=>document.getElementById(id);
-const url=id=>new URL(id+'Board.webp?v=36',root).href;
-const titles={Mu:'ムー大陸｜観光マップ',Yamatai:'邪馬台国｜観光パンフレット'};
+const url=id=>new URL(id+'Board.webp?v='+(id==='SteelCrossing'?'41':'36'),root).href;
+const titles={Mu:'ムー大陸｜観光マップ',Yamatai:'邪馬台国｜観光パンフレット',SteelCrossing:'鉄骨渡り｜建設安全教育 プレゼンボード'};
 const style=document.createElement('style');
 style.textContent=`
 #tourSheet{position:fixed;inset:0;margin:auto;border:0;padding:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:#0b2030;color:white;font:600 15px system-ui;overflow:hidden}
@@ -87,12 +87,13 @@ if(!box){
 get('extraActions').insertAdjacentHTML('afterbegin','<button id="tourBoard">プレゼンボード</button>');
 box.insertAdjacentHTML('beforeend','<div id="tourPanel"><button id="tourPoster"><img><span>プレゼンボードを拡大</span></button><button id="tourStart">散策する →</button></div>');
 const poster=get('tourPoster'),start=get('tourStart'),board=get('tourBoard');
+setInterval(()=>{const frame=box.querySelector('iframe');try{board.disabled=!!frame?.contentWindow?.steelControlsLocked?.()}catch{board.disabled=false}},150);
 window.prepareTour=(frame,id)=>{
  box.classList.add('hasBoard','preview');
  frame.tabIndex=-1;frame.inert=true;poster.firstChild.alt=titles[id];poster.firstChild.src=url(id);
- poster.onclick=()=>show(id,null);board.onclick=()=>show(id,frame.contentWindow);
+ poster.onclick=()=>show(id,null);board.onclick=()=>{if(frame.contentWindow.steelControlsLocked?.())return;show(id,frame.contentWindow)};
  start.disabled=true;start.textContent='読み込み中…';
- frame.onload=()=>{if(frame.isConnected){start.disabled=false;start.textContent='散策する →'}};
+ frame.onload=()=>{if(frame.isConnected){start.disabled=false;start.textContent=id==='SteelCrossing'?'体験する →':'散策する →'}};
  start.onclick=()=>{box.classList.remove('preview');frame.inert=false;frame.tabIndex=0;frame.contentWindow.beginTour?.();frame.focus()};
 }
 })();
