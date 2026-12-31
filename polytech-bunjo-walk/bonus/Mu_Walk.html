@@ -5,7 +5,7 @@
 </style>
 <canvas id=world></canvas><aside><small>MU　/　ムー大陸</small><strong id=place>南の浜</strong><span id=stat>石碑　◇ ◇ ◇</span></aside>
 <canvas id=map width=600 height=460></canvas><button id=home>浜に戻る</button><div id=help></div><div id=note></div><div id=pad><div id=knob></div></div><button id=run>走る</button>
-<script>/*The MIT License
+<script src="boards.js?v=36"></script><script>/*The MIT License
 
 Copyright © 2010-2023 three.js authors
 
@@ -163,6 +163,12 @@ onpointerup=onpointercancel=e=>{if(e.pointerId===stick){stick=null;joyX=joyY=0;$
 $('run').onclick=()=>{run=!run;$('run').classList.toggle('active',run);$('run').textContent=run?'歩く':'走る'}
 let prev=performance.now(),lastMap=-300
 function frame(now){
+ if(window.tourPaused){prev=now;requestAnimationFrame(frame);return}
+ if(window.tourOrbit){
+  requestAnimationFrame(frame);if(now-prev<45)return;prev=now;
+  let angle=now*.00022;scene.fog.density=.002;cam.position.set(155*sin(angle),104,155*cos(angle));cam.lookAt(0,7,0);sky.position.copy(cam.position);sea.material.uniforms.time.value=now*.001;renderer.render(scene,cam);return
+ }
+ scene.fog.density=.009;
  let dt=min(.08,(now-prev)/1000);prev=now
  let k=name=>keys[name]?1:0
  if(!mc.classList.contains('big')){
