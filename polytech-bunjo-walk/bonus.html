@@ -7,6 +7,19 @@ body.map #extras{display:flex;align-items:center;gap:9px}
 #extraBox::backdrop{background:#071f32c9}
 #extraBox header{background:#123044;color:white;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 #extraBox header button{font-size:14px;padding:9px 12px;white-space:nowrap}
+#extraTitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#extraActions{display:flex;flex:none;gap:8px}
+#extraBox:not(.playing) #extraHome{display:none}
+#extraBox.playing #extraBack{background:#dce9ea}
+#extraBox header button{min-height:44px}
+@media(max-width:480px){
+ #extraBox header{padding:6px 8px;gap:5px}
+ #extraBox header button{font-size:13px;padding:8px}
+ #extraActions{gap:5px}
+ #extraBox.playing header{flex-wrap:wrap}
+ #extraBox.playing #extraTitle{flex:1 0 86px;font-size:13px}
+ #extraActions{margin-left:auto}
+}
 #extraList{display:grid;gap:20px;padding:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr))}
 #extraList article{display:grid;align-content:start;grid-template-columns:1fr 1fr;gap:10px}
 #extraList article .poster{grid-column:1/-1;background:white;text-align:left;padding:0 0 14px;overflow:hidden;box-shadow:0 2px 7px #12304422}
@@ -15,13 +28,13 @@ body.map #extras{display:flex;align-items:center;gap:9px}
 #extraList small{font-size:13px;color:#446371;font-weight:400}
 #extraList .lite{background:#dce9ea}
 #extraBox button:hover,#extras:hover{filter:brightness(.93)}
-#extraBox.playing{width:100vw;height:100dvh;max-width:none;max-height:none;border-radius:0;display:flex;flex-direction:column;overflow:hidden}
+#extraBox.playing[open]{width:100vw;height:100dvh;max-width:none;max-height:none;border-radius:0;display:flex;flex-direction:column;overflow:hidden}
 #extraBox.playing #extraList{display:none}
 #extraBox iframe{width:100%;border:0;flex:1;min-height:0;background:#142f40}
 </style>
 <button id="extras" aria-haspopup="dialog">おまけ</button>
 <dialog id="extraBox" aria-labelledby="extraTitle">
-<header><b id="extraTitle">おまけ　／　建物と街の散策</b><button id="extraBack">番地に戻る</button></header>
+<header><b id="extraTitle">おまけ　／　建物と街の散策</b><div id="extraActions"><button id="extraBack">番地に戻る</button><button id="extraHome">分譲地に戻る</button></div></header>
 <div id="extraList"><article>
 <button class="poster" data-file="Nakagin_Walk_v7.html"><img loading="lazy" src="bonus/Nakagin_Tour_v7.jpg" alt="共用廊下・渡り廊下・階段・代表室"><strong>中銀カプセルタワービル</strong><small>東京・銀座　／　1972年</small><small>渡り廊下やカプセル室を歩いて見学できます。一部は推定による再現です。</small></button>
 <button data-file="Nakagin_Walk_v7.html">見学する →</button><button class="lite" data-file="Nakagin_Walk_Lite_v7.html">軽量版</button>
@@ -34,9 +47,9 @@ function leaveBuilding(){
  heading.textContent=original;back.textContent='番地に戻る';
  if(extra.open)lastCard?.focus()
 }
+$('extraHome').onclick=()=>extra.close();
 back.onclick=()=>extra.querySelector('iframe')?leaveBuilding():extra.close();
 extra.oncancel=e=>{if(extra.querySelector('iframe')){e.preventDefault();leaveBuilding()}};
-extra.onclose=()=>{leaveBuilding();$('extras').focus()};
 for(const card of $('extraList').querySelectorAll('[data-file]'))card.onclick=()=>{
  lastCard=card;
  const frame=document.createElement('iframe');
@@ -46,4 +59,4 @@ for(const card of $('extraList').querySelectorAll('[data-file]'))card.onclick=()
  heading.textContent=frame.title;back.textContent='一覧に戻る';
  extra.classList.add('playing');extra.append(frame);frame.onload=()=>frame.focus();back.focus()
 };
-extra.onclose=()=>location.href='./';extra.showModal()</script></body></html>
+extra.onclose=()=>{leaveBuilding();location.replace('./?v=35#map')};extra.showModal()</script></body></html>
