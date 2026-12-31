@@ -44,14 +44,14 @@ body.map #mini{display:none !important}
 #extras{display:none;position:fixed;z-index:4;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));box-shadow:0 4px 16px #001d3555}
 body.map #extras{display:flex;align-items:center;gap:9px}
 #extras:before{content:"";width:7px;height:7px;background:currentColor;box-shadow:9px 0,0 9px,9px 9px;margin:0 10px 9px 0}
-#extraBox{border:0;border-radius:18px;background:#f4f7f6;color:#142f40;padding:0;width:min(92vw,670px);max-height:94dvh;touch-action:pan-y}
+#extraBox{border:0;border-radius:18px;background:#f4f7f6;color:#142f40;padding:0;width:min(94vw,1100px);max-height:94dvh;touch-action:pan-y}
 #extraBox::backdrop{background:#071f32c9}
 #extraBox header{background:#123044;color:white;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 #extraBox header button{font-size:14px;padding:9px 12px;white-space:nowrap}
-#extraList{display:grid;gap:20px;padding:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}
-#extraList article{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#extraList{display:grid;gap:20px;padding:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr))}
+#extraList article{display:grid;align-content:start;grid-template-columns:1fr 1fr;gap:10px}
 #extraList article .poster{grid-column:1/-1;background:white;text-align:left;padding:0 0 14px;overflow:hidden;box-shadow:0 2px 7px #12304422}
-#extraList img{width:100%;display:block;aspect-ratio:2.3;object-fit:cover;margin-bottom:12px}
+#extraList img{width:100%;display:block;aspect-ratio:1.6;object-fit:cover;margin-bottom:12px}
 #extraList strong,#extraList small{display:block;margin:4px 14px;font-size:clamp(16px,3vw,21px)}
 #extraList small{font-size:13px;color:#446371;font-weight:400}
 #extraList .lite{background:#dce9ea}
@@ -62,11 +62,11 @@ body.map #extras{display:flex;align-items:center;gap:9px}
 </style>
 <button id="extras" aria-haspopup="dialog">おまけ</button>
 <dialog id="extraBox" aria-labelledby="extraTitle">
-<header><b id="extraTitle">おまけ　／　番地以外の建物</b><button id="extraBack">番地に戻る</button></header>
+<header><b id="extraTitle">おまけ　／　建物と街の散策</b><button id="extraBack">番地に戻る</button></header>
 <div id="extraList"><article>
 <button class="poster" data-file="Nakagin_Walk_v7.html"><img loading="lazy" src="bonus/Nakagin_Tour_v7.jpg" alt="共用廊下・渡り廊下・階段・代表室"><strong>中銀カプセルタワービル</strong><small>東京・銀座　／　1972年</small><small>渡り廊下やカプセル室を歩いて見学できます。一部は推定による再現です。</small></button>
 <button data-file="Nakagin_Walk_v7.html">見学する →</button><button class="lite" data-file="Nakagin_Walk_Lite_v7.html">軽量版</button>
-<a style="grid-column:1/-1;display:block;border-radius:10px;padding:13px;text-align:center;background:#123044;color:white;font-weight:bold;text-decoration:none" href="bonus/Nakagin_Walk_Lite_v7.html?v=33" target="_blank" rel="noopener">スマホ・Meta Questで見学 ↗</a><small style="grid-column:1/-1">軽量版を別タブで開きます。「視点・VR」で歩いて見学、またはMeta Quest 開始を選択します。</small></article><article><button class="poster" data-file="Yamatai_Walk.html"><img loading="lazy" src="bonus/Yamatai_Tour.jpg" alt="邪馬台国の祭殿と集落"><strong>邪馬台国</strong><small>弥生時代をイメージした架空の集落</small><small>祭殿・竪穴住居・稲田を歩いて見学できます。</small></button><button data-file="Yamatai_Walk.html">散策する →</button><a style="display:grid;place-items:center;border-radius:10px;padding:12px;text-align:center;background:#dce9ea;color:#123044;font-weight:bold;text-decoration:none" href="bonus/Yamatai_Walk.html" target="_blank" rel="noopener">別タブで開く ↗</a></article></div></dialog>
+<a style="grid-column:1/-1;display:block;border-radius:10px;padding:13px;text-align:center;background:#123044;color:white;font-weight:bold;text-decoration:none" href="bonus/Nakagin_Walk_Lite_v7.html?v=33" target="_blank" rel="noopener">スマホ・Meta Questで見学 ↗</a><small style="grid-column:1/-1">軽量版を別タブで開きます。「視点・VR」で歩いて見学、またはMeta Quest 開始を選択します。</small></article><article><button class="poster" data-file="Yamatai_Walk.html"><img loading="lazy" src="bonus/Yamatai_Tour.jpg" alt="邪馬台国の祭殿と集落"><strong>邪馬台国</strong><small>弥生時代をイメージした架空の集落</small><small>祭殿・竪穴住居・稲田を歩いて見学できます。</small></button><button data-file="Yamatai_Walk.html">散策する →</button><a style="display:grid;place-items:center;border-radius:10px;padding:12px;text-align:center;background:#dce9ea;color:#123044;font-weight:bold;text-decoration:none" href="bonus/Yamatai_Walk.html" target="_blank" rel="noopener">別タブで開く ↗</a></article><article><button class="poster" data-file="Mu_Walk.html"><img loading="lazy" src="bonus/Mu.webp" alt="ムー大陸の観光マップ"><strong>ムー大陸</strong><small>太陽の道をたどる架空の島</small><small>珊瑚の浜からハスの湖畔や太陽神殿へ歩いて散策できます。</small></button><button data-file="Mu_Walk.html">散策する →</button><a style="display:grid;place-items:center;border-radius:10px;padding:12px;text-align:center;background:#dce9ea;color:#123044;font-weight:bold;text-decoration:none" href="bonus/Mu_Walk.html" target="_blank" rel="noopener">別タブで開く ↗</a></article></div></dialog>
 <div id="help" class="panel">読み込み中…</div>
 <div id="lot" class="panel"></div>
 <button id="view">番地メニュー</button>
@@ -810,9 +810,9 @@ for(const card of $('extraList').querySelectorAll('[data-file]'))card.onclick=()
  const frame=document.createElement('iframe');
  frame.title=card.closest('article').querySelector('strong').textContent;
  frame.allow='accelerometer; gyroscope; magnetometer; xr-spatial-tracking; fullscreen';
- frame.src='bonus/'+card.dataset.file+'?v=33';
+ frame.src='bonus/'+card.dataset.file+'?v=34';
  heading.textContent=frame.title;back.textContent='一覧に戻る';
- extra.classList.add('playing');extra.append(frame);back.focus()
+ extra.classList.add('playing');extra.append(frame);frame.onload=()=>frame.focus();back.focus()
 };
 addEventListener('keydown', e => {
   if(extra.open)return;
