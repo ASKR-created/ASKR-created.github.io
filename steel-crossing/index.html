@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>鉄骨渡り｜高所の仮想体験 v0.4</title>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>鉄骨渡り｜高所の仮想体験 v0.5</title>
 <style>
 :root{color:#f0f4f7;background:#0d1724;font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;font-size:14px;--panel:rgba(14,26,39,.93);--line:#52627a;--accent:#f5bb43}*{box-sizing:border-box}body{margin:0;overflow:hidden}button,select{font:inherit;color:#ecf2f7;background:#223549;border:1px solid #4c6177;padding:10px 12px;border-radius:5px;cursor:pointer;touch-action:manipulation}button:hover,select:hover{background:#304a65}button:focus-visible,select:focus-visible{outline:2px solid #f5bb43;outline-offset:2px}button.active{background:#f4ba43;color:#101b26;border-color:#f4ba43;font-weight:700}.viewport{position:fixed;inset:0;overflow:hidden;background:#18283e}.viewport canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}.header{position:absolute;top:0;left:0;right:0;padding:16px 20px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;background:linear-gradient(#0e1828e8,#0e182800);pointer-events:none}.title{display:flex;align-items:center;gap:11px;text-shadow:0 2px 6px #0006}.title .line{width:5px;height:38px;background:#f5bb43}.title h1{margin:0;font-size:20px;letter-spacing:.06em}.title p{margin:3px 0 0;font-size:12px;color:#c9d6e5}.actions{display:flex;gap:7px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}.hud{position:absolute;left:20px;top:87px;border:1px solid #53667d;background:var(--panel);padding:13px 16px;border-radius:6px;min-width:175px;box-shadow:0 3px 20px #0003;pointer-events:none}.hud .label{font-size:11px;letter-spacing:.08em;color:#bac9d9}.height{font-size:33px;font-variant-numeric:tabular-nums;font-weight:700;line-height:1.25;letter-spacing:.005em}.height small{font-size:15px;margin-left:3px;font-weight:500}.sub{display:flex;gap:8px;align-items:center;border-top:1px solid #446078;padding-top:9px;margin-top:7px;font-size:12px}.status-dot{background:#7fd3b3;border-radius:50%;width:8px;height:8px}.status-dot.danger{background:#f3b346}.hud .drop{color:#fac875;font-size:12px;padding:6px 0 0;display:none}.hud .drop.visible{display:block}.panel{position:absolute;top:88px;right:20px;width:244px;background:var(--panel);border:1px solid #52647c;border-radius:6px;padding:14px;box-shadow:0 4px 20px #0003}.panel h2{font-size:13px;margin:0 0 10px;color:#c4d1e0;letter-spacing:.03em}.panel select{width:100%;margin-bottom:10px}.panel .row{display:flex;gap:6px}.panel .row button{flex:1}.panel label{display:flex;align-items:center;gap:8px;font-size:12px;margin-top:13px;color:#d1deeb}.panel input{width:17px;height:17px;accent-color:#f5bb43}.panel p{font-size:12px;line-height:1.5;color:#b6c4d4;margin:10px 0 0}.crosshair{position:absolute;left:50%;top:50%;width:12px;height:12px;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 1px 2px #000)}.crosshair:before,.crosshair:after{content:"";position:absolute;background:#fff9}.crosshair:before{top:5px;left:0;width:12px;height:1px}.crosshair:after{top:0;left:5px;width:1px;height:12px}.help{position:absolute;left:20px;bottom:18px;display:flex;gap:12px;align-items:center;border:1px solid #465a72;background:#101c2bcc;padding:11px 13px;border-radius:6px;font-size:12px;color:#dbe5f0;pointer-events:none}.key{display:inline-block;padding:3px 5px;border-radius:3px;border:1px solid #73849a;background:#21374e;margin-right:4px;color:#fff;font-size:11px;font-weight:650}.guide{position:absolute;right:20px;bottom:18px;padding:10px 13px;max-width:250px;background:#101c2bcc;color:#c8d6e2;border:1px solid #465a72;border-radius:6px;font-size:12px;line-height:1.5;pointer-events:none}.joy{position:absolute;left:24px;bottom:60px;width:116px;height:116px;background:#13243882;border:2px solid #aebed4ae;border-radius:50%;touch-action:none;display:none;z-index:3}.knob{position:absolute;left:50%;top:50%;width:47px;height:47px;border-radius:50%;transform:translate(-50%,-50%);background:#d5e2f5ab;border:2px solid #e3ebf5;pointer-events:none}.lookhint{position:absolute;right:22px;bottom:82px;font-size:12px;color:white;text-shadow:0 1px 4px #000;display:none;pointer-events:none}.vignette{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 35%,#111e2b90 95%);pointer-events:none}.dark{position:absolute;inset:0;background:#080e17;opacity:0;pointer-events:none;transition:opacity .12s linear}.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#071321ad;z-index:9;padding:22px;overflow:auto}.overlay[hidden]{display:none}.card{width:min(100%,440px);background:#112333;border:1px solid #587087;border-top:4px solid #f5bb43;padding:25px 27px;border-radius:8px;box-shadow:0 20px 60px #0007}.card h2{font-size:24px;line-height:1.35;margin:0 0 11px}.card p{line-height:1.75;color:#d6e1ee;margin:0 0 13px}.card .warning{font-size:12px;color:#f4c974;line-height:1.6}.card button{width:100%;background:#f5bb43;color:#0b1826;border:0;font-weight:750;font-size:15px;margin-top:8px;padding:13px}.card .secondary{background:#20364c;color:white;border:1px solid #52647d}.result{font-size:35px;font-weight:750;color:#f4c974;line-height:1.3;margin-bottom:10px}.menuBtn{display:none}#abort{background:#994d2d;border-color:#d58b5d;color:white;font-weight:700}#abort[hidden]{display:none}button:disabled,select:disabled{opacity:.45;cursor:default}.fallhint{position:absolute;left:50%;top:18%;transform:translateX(-50%);font-size:16px;font-weight:700;letter-spacing:.1em;color:#ffe0ab;text-shadow:0 2px 8px #000;background:#112236b3;border:1px solid #bd8959;padding:9px 18px;border-radius:5px;pointer-events:none}.fallhint[hidden]{display:none}.mobileOnly{display:none}
 @media(max-width:760px),(pointer:coarse){.header{padding:12px}.title h1{font-size:16px}.title p{font-size:10px}.actions{gap:5px}.actions button{font-size:12px;padding:8px}.panel{top:67px;right:12px;width:215px;z-index:5}.panel.closed{display:none}.hud{left:12px;top:67px;min-width:128px;padding:10px 12px}.height{font-size:26px}.sub{font-size:11px;margin-top:5px;padding-top:7px}.help{display:none}.guide{bottom:12px;right:12px;left:12px;max-width:none;font-size:11px;padding:9px 10px}.joy{display:block}.lookhint{display:block}.menuBtn{display:block}.mobileOnly{display:inline}.title .line{height:32px}.actions .desktopOnly{display:none}.card{padding:20px}.card h2{font-size:21px}}
@@ -6092,7 +6092,7 @@ window.GLTFLoader=GLTFLoader;
 <body><div class="viewport" id="viewport"><div class="vignette"></div><div class="dark" id="dark"></div>
 <div class="header"><div class="title"><span class="line"></span><div><h1>鉄骨渡り</h1><p>建設安全教育 ・ 超高層階の仮想体験</p></div></div><div class="actions"><button id="night" class="active">夜景</button><button id="day">昼景</button><button id="overview" class="desktopOnly">全景</button><button id="menu" class="menuBtn">設定</button></div></div>
 <div class="hud"><div class="label">地上からの高さ</div><div class="height"><span id="height">162.0</span><small>m</small></div><div class="sub"><i class="status-dot" id="dot"></i><span id="status">作業床</span></div><div id="drop" class="drop"></div></div>
-<aside class="panel closed" id="panel"><h2>見学地点</h2><select id="location" aria-label="見学地点"><option value="A">最上階・西棟</option><option value="B">最上階・東棟</option><option value="safe">手すり付き通路</option><option value="lower">一つ下の作業階</option><option value="ground">地上の現場</option></select><div class="row"><button id="go">移動</button><button id="reset">初期位置</button></div><div class="row" style="margin-top:6px"><button id="viewBtn">全景を見る</button><button id="lookdown">下を向く</button></div><label><input type="checkbox" id="low">落下時の視点変化を軽減</label><label><input type="checkbox" id="sway" checked>歩行時の視点揺れ</label><label><input type="checkbox" id="glow" checked>夜景の光彩・高画質</label><label><input type="checkbox" id="storm" checked>雨・雷</label><label><input type="checkbox" id="flash" checked>雷光（弱い光）</label><div class="row" style="margin-top:10px"><button id="sound">音声 ON</button></div><p>梁は仮想体験専用。現実の無防護の梁上通行は行わないでください。</p></aside>
+<aside class="panel closed" id="panel"><h2>見学地点</h2><select id="location" aria-label="見学地点"><option value="A">最上階・西棟</option><option value="B">最上階・東棟</option><option value="case">東棟・テーブル前</option><option value="safe">手すり付き通路</option><option value="lower">一つ下の作業階</option><option value="ground">地上の現場</option></select><div class="row"><button id="go">移動</button><button id="reset">初期位置</button></div><div class="row" style="margin-top:6px"><button id="viewBtn">全景を見る</button><button id="lookdown">下を向く</button></div><label><input type="checkbox" id="low">落下時の視点変化を軽減</label><label><input type="checkbox" id="sway" checked>歩行時の視点揺れ</label><label><input type="checkbox" id="glow" checked>夜景の光彩・高画質</label><label><input type="checkbox" id="storm" checked>雨・雷</label><label><input type="checkbox" id="flash" checked>雷光（弱い光）</label><div class="row" style="margin-top:10px"><button id="sound">音声 ON</button></div><p>梁は仮想体験専用。現実の無防護の梁上通行は行わないでください。</p></aside>
 <div id="fallhint" class="fallhint" hidden>落下中・操作ロック</div><div class="crosshair" id="crosshair"></div><div class="joy" id="joy"><div class="knob" id="knob"></div></div><div class="lookhint">画面をドラッグして見回す</div>
 <div class="help"><span><span class="key">W A S D</span>移動</span><span><span class="key">Shift</span>ゆっくり歩く</span><span><span class="key">Mouse</span>見回す / クリックで固定</span><span><span class="key">Esc</span>解除</span></div><div class="guide">幅30cm・55cmの梁と手すり付き通路を比較できます。踏み外すと重力に従って落下します。</div>
 <div class="overlay" id="overlay"><article class="card"><h2>3Dモデルを読み込み中</h2><p>高層現場の準備をしています。</p></article></div></div>
@@ -6156,6 +6156,7 @@ function blocked(x,y,h){for(const b of barriers){if(h<b[5]-.035&&h+eye>b[4]+.03&
 function reposition(where){stopFallSound();impactState=null;stepTravel=0;floor=where;mode='walk';grounded=true;vertical=0;fallOrigin=roof;fallTime=0;fallingVisual=false;walking=false;driftX=driftY=0;stepPhase=0;
   if(where==='A'){px=-9.1;py=0;foot=roof;yaw=0;pitch=-.14}
   if(where==='B'){px=9.1;py=0;foot=roof;yaw=Math.PI;pitch=-.14}
+  if(where==='case'){px=10.35;py=0;foot=roof;yaw=0;pitch=-.38}
   if(where==='safe'){px=-9.2;py=6;foot=roof;yaw=0;pitch=-.10}
   if(where==='lower'){px=-10;py=-2;foot=roof-3.6;yaw=0;pitch=-.10}
   if(where==='ground'){px=0;py=-13;foot=.09;yaw=Math.PI/2;pitch=.32}
@@ -6319,6 +6320,155 @@ function applyWeather(){
  });
  renderer.shadowMap.needsUpdate=true;
 }
+// Original fictional stage dressing. All dimensions are in scene metres.
+// No real currency design is reproduced.
+let caseTable,looseBills=[],billGeos=[],billGroup,propTime=0,caseSpot,billMat;
+const tableX=11.65,tableZ=0;
+function paperTexture(){
+ const c=document.createElement('canvas');c.width=1024;c.height=496;const g=c.getContext('2d');
+ g.fillStyle='#dfd7ae';g.fillRect(0,0,c.width,c.height);
+ const rand=(()=>{let n=632121;return()=>{n=(Math.imul(1664525,n)+1013904223)>>>0;return n/4294967296}})();
+ for(let i=0;i<4800;i++){g.fillStyle=rand()<.6?'rgba(82,92,57,.14)':'rgba(255,255,238,.25)';g.fillRect(rand()*1024,rand()*496,1+rand()*4,1);}
+ g.strokeStyle='#50664f';g.lineWidth=9;g.strokeRect(22,22,980,452);g.lineWidth=2;g.strokeRect(35,34,954,428);
+ g.fillStyle='#6c8064';g.fillRect(48,49,928,53);g.fillRect(48,396,928,51);
+ for(let k=0;k<9;k++){g.beginPath();for(let j=0;j<=380;j++){const t=j/380*2*Math.PI,r=129+12*Math.cos(19*t+k*.57)+k*2;const x=512+1.28*r*Math.cos(t),y=249+r*Math.sin(t);j?g.lineTo(x,y):g.moveTo(x,y)}g.strokeStyle=k%2?'#728366':'#a4ae83';g.lineWidth=1.6;g.stroke();}
+ g.beginPath();g.arc(512,248,79,0,Math.PI*2);g.fillStyle='#e8e0c1';g.fill();g.strokeStyle='#50664f';g.lineWidth=4;g.stroke();
+ g.fillStyle='#64775d';g.textAlign='center';g.font='bold 49px serif';g.fillText('10000',512,266);
+ g.textAlign='left';g.fillStyle='#e5e1c7';g.font='bold 32px sans-serif';g.fillText('TRAINING NOTE',68,87);g.textAlign='right';g.fillText('NO CASH VALUE',956,433);
+ g.fillStyle='#405749';g.textAlign='left';g.font='bold 69px serif';g.fillText('10000',67,185);g.font='22px monospace';g.fillText('SC 000162',72,222);
+ g.textAlign='right';g.font='bold 69px serif';g.fillText('10000',950,365);g.font='22px monospace';g.fillText('SC 000162',946,390);
+ g.textAlign='center';g.font='bold 21px sans-serif';g.fillText('FICTIONAL / SPECIMEN',512,367);
+ let t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
+}
+function brushedTexture(){
+ const c=document.createElement('canvas');c.width=256;c.height=256;const g=c.getContext('2d');g.fillStyle='#c0c4c8';g.fillRect(0,0,256,256);
+ let n=57;const r=()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296};
+ for(let i=0;i<1200;i++){const y=r()*256;g.fillStyle=r()>.5?'rgba(240,243,245,.19)':'rgba(65,73,81,.18)';g.fillRect(r()*100,y,60+r()*196,.4+r()*.7)}
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return tex;
+}
+function edgeTexture(){
+ const c=document.createElement('canvas');c.width=128;c.height=128;const g=c.getContext('2d');g.fillStyle='#d6d4b7';g.fillRect(0,0,128,128);
+ for(let i=0;i<128;i+=2){g.fillStyle=i%8?'#b9b9a6':'#90987d';g.fillRect(0,i,128,.6);}
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+function makeCaseScene(){
+ caseTable=new THREE.Group();caseTable.name='EastRoof_CaseTable';caseTable.position.set(tableX,roof,tableZ);scene.add(caseTable);
+ const steel=new THREE.MeshStandardMaterial({name:'Table steel frame',color:0x88979f,metalness:.84,roughness:.30});
+ const top=new THREE.MeshStandardMaterial({name:'Wet dark tabletop',color:0x394147,metalness:.25,roughness:.40});
+ const alu=new THREE.MeshStandardMaterial({name:'Brushed aluminium case shell',map:brushedTexture(),color:0xffffff,metalness:.82,roughness:.28,envMapIntensity:1.55});
+ const edges=new THREE.MeshStandardMaterial({name:'Case bright reinforced rails',color:0xc6d3dc,metalness:.90,roughness:.24,envMapIntensity:1.7});
+ const trim=new THREE.MeshStandardMaterial({name:'Case corner and hinge material',color:0x3b454e,metalness:.6,roughness:.42});
+ const lining=new THREE.MeshStandardMaterial({name:'Case textile lining',color:0x343a38,roughness:.92});
+ const rubber=new THREE.MeshStandardMaterial({color:0x1b2024,roughness:.8});
+ const paper=paperTexture(),sides=new THREE.MeshStandardMaterial({name:'Banknote stack edges',map:edgeTexture(),color:0xf6f3da,roughness:.85});
+ const band=new THREE.MeshStandardMaterial({name:'Cash paper bands',color:0xf1ebd4,roughness:.86});
+ const bandInk=new THREE.MeshStandardMaterial({color:0xa99052,roughness:.85});
+ billMat=new THREE.MeshStandardMaterial({name:'Fictional notes',map:paper,side:THREE.DoubleSide,roughness:.86,metalness:0,emissive:0x837f52,emissiveMap:paper,emissiveIntensity:.12});
+ const box=(parent,name,x,y,z,l,h,w,mat)=>{let o=new THREE.Mesh(new THREE.BoxGeometry(l,h,w),mat);o.name=name;o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;};
+ const bar=(parent,name,a,b,r,mat)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),v=B.clone().sub(A);let o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,v.length(),12),mat);o.name=name;o.position.copy(A.add(B).multiplyScalar(.5));o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());o.castShadow=true;parent.add(o);return o;};
+ // A compact, rectangular folding metal table, with a wet durable top and rubber feet.
+ box(caseTable,'Table top',0,.745,0,.68,.047,1.02,top);
+ box(caseTable,'Table side edging',0,.716,0,.71,.019,1.05,steel);
+ for(const x of [-.265,.265])for(const z of [-.405,.405]){
+  const sx=x<0?-1:1,sz=z<0?-1:1;
+  bar(caseTable,'Table tubular folding leg',[x,.70,z],[x+sx*.055,.045,z+sz*.045],.018,steel);
+  box(caseTable,'Rubber table foot',x+sx*.055,.021,z+sz*.045,.065,.04,.066,rubber);
+ }
+ for(const x of [-.265,.265]){
+  bar(caseTable,'Long side table stretcher',[x,.22,-.42],[x,.22,.42],.012,steel);
+  bar(caseTable,'Table diagonal brace',[x,.22,-.42],[x,.67,.40],.010,steel);
+ }
+ for(const z of [-.405,.405])bar(caseTable,'Short table stretcher',[-.28,.40,z],[.28,.40,z],.010,steel);
+ // Open aluminium carrying case. The hinge is on the east side, so the contents face the approach.
+ const C=new THREE.Group();C.name='Open Duralumin Case';C.position.set(.012,.770,0);caseTable.add(C);
+ const dx=.39,wz=.57,wall=.018;
+ box(C,'Case bottom shell',0,.018,0,dx,.035,wz,alu);
+ box(C,'Case inner liner',0,.043,0,dx-.045,.014,wz-.046,lining);
+ for(const x of [-dx/2+wall/2,dx/2-wall/2]){
+  box(C,'Case side wall',x,.081,0,wall,.111,wz,alu);
+  box(C,'Reinforced case rim',x,.140,0,.025,.013,wz+.012,edges);
+  box(C,'Black interior edge',x*.925,.094,0,.007,.082,wz-.03,lining);
+ }
+ for(const z of [-wz/2+wall/2,wz/2-wall/2]){
+  box(C,'Case end wall',0,.081,z,dx-.022,.111,wall,alu);
+  box(C,'Bright metal case rim',0,.14,z,dx+.008,.013,.025,edges);
+ }
+ for(const x of [-dx/2,dx/2])for(const z of [-wz/2,wz/2]){
+  box(C,'Reinforced bottom corner',x,.043,z,.027,.078,.028,edges);
+  box(C,'Corner dark protection',x,.017,z,.033,.024,.033,trim);
+ }
+ // Small raised ribs, locks, fasteners and a curved black carry handle.
+ for(const z of [-.22,-.13,-.04,.05,.14,.23])box(C,'Pressed front aluminium rib',-dx/2-.005,.085,z,.012,.069,.010,edges);
+ for(const z of [-.183,.183]){
+  box(C,'Case latch backing',-dx/2-.014,.112,z,.019,.050,.052,trim);
+  box(C,'Chrome latch lever',-dx/2-.026,.116,z,.013,.034,.030,edges);
+  box(C,'Latch inset',-dx/2-.034,.109,z,.003,.007,.014,trim);
+  box(C,'Handle anchor',-dx/2-.013,.052,z*.47,.030,.030,.031,edges);
+ }
+ const handleCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(-.205,.055,-.085),new THREE.Vector3(-.256,.057,-.078),new THREE.Vector3(-.276,.063,0),new THREE.Vector3(-.256,.057,.078),new THREE.Vector3(-.205,.055,.085)]);
+ const handle=new THREE.Mesh(new THREE.TubeGeometry(handleCurve,24,.013,10,false),rubber);handle.name='Carry handle';C.add(handle);
+ const lid=new THREE.Group();lid.name='Raised open lid';lid.position.set(dx/2-.012,.139,0);lid.rotation.z=-.19;C.add(lid);
+ box(lid,'Brushed aluminium lid',0,.190,0,.032,.380,wz,alu);
+ box(lid,'Inset dark lid lining',-.020,.190,0,.008,.338,wz-.045,lining);
+ for(const y of [.009,.374])box(lid,'Lid horizontal rim',-.006,y,0,.048,.018,wz+.008,edges);
+ for(const z of [-wz/2,wz/2])box(lid,'Lid vertical rim',-.006,.190,z,.048,.374,.016,edges);
+ for(const z of [-.205,-.138,-.071,0,.071,.138,.205])box(lid,'Case lid stamped ribs',.020,.190,z,.009,.318,.011,edges);
+ for(const z of [-.21,.21]){
+  bar(C,'Metal hinge',[dx/2-.004,.138,z-.036],[dx/2-.004,.138,z+.036],.010,edges);
+  box(lid,'Side corner cap',-.007,.355,z*1.31,.046,.042,.031,trim);
+ }
+ // Nine banded paper stacks; textured upper sheets and printed, original fictional notes.
+ const flat=new THREE.PlaneGeometry(.154,.075);flat.rotateX(-Math.PI/2);flat.rotateY(Math.PI/2);
+ for(let row=0;row<3;row++)for(let col=0;col<3;col++){
+  let x=(row-1)*.106+.001,z=(col-1)*.167,hh=.053+.008*((row+col)%3);
+  const bundle=new THREE.Group();bundle.name='Fictional banded banknote stack';bundle.position.set(x,.053,z);bundle.rotation.y=((col-row)*.008);C.add(bundle);
+  box(bundle,'Paper layers',0,hh/2,0,.076,hh,.154,sides);
+  const note=new THREE.Mesh(flat,billMat);note.name='Printed top note';note.position.y=hh+.0008;bundle.add(note);
+  // Band is perpendicular to the note's long edge and wraps around the sides.
+  box(bundle,'Bundle band top',0,hh+.002,0,.077,.0035,.030,band);
+  for(const q of [-.038,.038])box(bundle,'Bundle band side',q,hh/2,0,.003,hh,.030,band);
+  box(bundle,'Band coloured stripe',0,hh+.004,0,.077,.001,.004,bandInk);
+ }
+ // Loose sheets already on the table; their positions are distinct from airborne sheets.
+ for(let i=0;i<3;i++){const n=new THREE.Mesh(flat,billMat);n.name='Loose table note';n.position.set(-.233+i*.035,.772,-.405+i*.024);n.rotation.y=(i-1)*.46;caseTable.add(n);}
+ // Table itself is a physical obstacle; users can walk around and inspect it.
+ barriers.push([tableX-.355,tableX+.355,-.53,.53,roof,roof+.78]);
+ // A restrained practical fill light makes the contents legible in the dark.
+ caseSpot=new THREE.PointLight(0xe6efff,12,5.5,2);caseSpot.position.set(tableX-.7,roof+2.4,1.2);scene.add(caseSpot);
+ // Paper sheets flutter between the towers. Spawn at the open case and let wind carry them.
+ billGroup=new THREE.Group();billGroup.name='Windblown fictional banknotes';scene.add(billGroup);
+ for(let j=0;j<3;j++){const geo=new THREE.PlaneGeometry(.155,.077,6,3);geo.attributes.position.setUsage(THREE.DynamicDrawUsage);billGeos.push(geo);}
+ for(let i=0;i<72;i++){
+  const mesh=new THREE.Mesh(billGeos[i%billGeos.length],billMat);mesh.name='Fluttering note';mesh.frustumCulled=true;billGroup.add(mesh);
+  const obj={mesh,phase:Math.random()*Math.PI*2,age:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,turn:Math.random()*Math.PI*2};looseBills.push(obj);spawnBill(obj,true);
+ }
+}
+function spawnBill(p,spread=false){
+ const r=Math.random;
+ p.age=0;p.phase=r()*6.283;p.turn=r()*6.283;
+ p.x=spread?(-12+r()*24):tableX-.13+r()*.27;
+ p.y=roof+(spread?(.25+r()*5.3):(.91+r()*.30));
+ p.z=spread?(r()-.5)*10:(r()-.5)*.48;
+ p.vx=-1.8-r()*2.2;p.vz=(r()-.5)*.9;p.vy=spread?(-.30-r()*.42):(.7+r()*1.25);
+ p.mesh.position.set(p.x,p.y,p.z);
+}
+function tickCaseScene(dt){
+ if(!caseTable)return;propTime+=dt;
+ billGroup.visible=stormOn;caseSpot.intensity=night?(stormOn?19:12):0;
+ if(!stormOn)return;
+ // Shared geometry flexes like thin, wet paper, with separate rotation and drift for every note.
+ for(let j=0;j<billGeos.length;j++){const geo=billGeos[j],a=geo.attributes.position;for(let i=0;i<a.count;i++){const x=a.getX(i),y=a.getY(i);a.setZ(i,Math.sin((x/.155)*4.6+propTime*8.2+j*2.1)*.012+Math.sin((y/.077)*2.9+propTime*7.1+j)*.005);}a.needsUpdate=true;geo.computeVertexNormals();}
+ for(const p of looseBills){
+  p.age+=dt;const a=propTime*2.7+p.phase;const gust=1+.31*Math.sin(propTime*1.8+p.phase);
+  p.x+=dt*(p.vx*gust+.44*Math.sin(a));p.z+=dt*(p.vz+.62*Math.sin(a*.69));p.y+=dt*(p.vy+.65*Math.sin(a*1.2));
+  p.vy=Math.max(-1.25,p.vy-dt*.38);
+  if(p.x<-15||p.z>11||p.z<-11||p.y<roof-7.5||p.age>13)spawnBill(p,false);
+  if((p.x>7.3||p.x<-7.3)&&Math.abs(p.z)<7.8&&p.y<roof+.055){p.y=roof+.055; p.vy=Math.max(.18,p.vy); /* gust lifts sheets off deck */}
+  p.mesh.position.set(p.x,p.y,p.z);
+  p.mesh.rotation.set(.8*Math.sin(a)+propTime*(.60+(p.phase%1)*.35),p.turn+propTime*.51,.7*Math.sin(a*.63)+propTime*.83);
+ }
+}
+
 function initWeather(){
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(rainCount*6),3).setUsage(THREE.DynamicDrawUsage));
  const mat=new THREE.LineBasicMaterial({color:0xa7c1dd,transparent:true,opacity:.60,depthWrite:false,blending:THREE.NormalBlending});
@@ -6388,12 +6538,12 @@ function init(){
   const chunks=await Promise.all(['model/part-01.bin','model/part-02.bin','model/part-03.bin'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error('Model download '+r.status);return new Uint8Array(await r.arrayBuffer());}));
   const all=new Uint8Array(chunks.reduce((n,c)=>n+c.length,0));let off=0;for(const c of chunks){all.set(c,off);off+=c.length;}buffer=all.buffer;
  }
- new GLTFLoader().parse(buffer,'',g=>{model=g.scene;model.traverse(o=>{if(o.isMesh){let n=o.name;o.castShadow=/Columns|Girder|CrossingBeam|CrossBracing|FloorDeck|SafetyGuard|Protected|Equipment|Stockpile|LiftCore|EndPlate/.test(n);o.receiveShadow=/Columns|Girder|CrossingBeam|FloorDeck|SafetyGuard|Protected|FloorJoints|Equipment|Stockpile|LiftCore|EndPlate/.test(n);}});scene.add(model);lighting(true);reposition('A');
+ new GLTFLoader().parse(buffer,'',g=>{model=g.scene;model.traverse(o=>{if(o.isMesh){let n=o.name;o.castShadow=/Columns|Girder|CrossingBeam|CrossBracing|FloorDeck|SafetyGuard|Protected|Equipment|Stockpile|LiftCore|EndPlate/.test(n);o.receiveShadow=/Columns|Girder|CrossingBeam|FloorDeck|SafetyGuard|Protected|FloorJoints|Equipment|Stockpile|LiftCore|EndPlate/.test(n);}});scene.add(model);makeCaseScene();lighting(true);reposition('A');
  if(previewRequested){setOrbit(true);orbitTarget.set(0,149,0);orbitSph.set(66,1.04,-.88);active=false;updateCam();document.documentElement.classList.add('steelPreview');}
  else intro();},err=>{console.error(err);showCard('読み込みに失敗しました','WebGL対応ブラウザで開き直してください。',null);});
  }catch(err){console.error(err);showCard('3Dモデルの読み込みに失敗しました','ネット接続を確認し、ページを再読み込みしてください。',null);}}
  loadModel();
- function frame(now){requestAnimationFrame(frame);let delta=Math.min(.22,(now-timePrev)/1000);timePrev=now;if(window.tourPaused){keys.clear();clearJoy();if(audioMaster)audioMaster.gain.setTargetAtTime(0,audioCtx.currentTime,.08);return}if(previewRequested&&model){orbitSph.theta+=delta*.11;updateCam()}if(active){acc+=delta;let loops=0;while(acc>=1/120&&loops<30){step(1/120);acc-=1/120;loops++;}updateCam();updateUI();}tickWeather(delta);tickAudio();renderFrame();}
+ function frame(now){requestAnimationFrame(frame);let delta=Math.min(.22,(now-timePrev)/1000);timePrev=now;if(window.tourPaused){keys.clear();clearJoy();if(audioMaster)audioMaster.gain.setTargetAtTime(0,audioCtx.currentTime,.08);return}if(previewRequested&&model){orbitSph.theta+=delta*.11;updateCam()}if(active){acc+=delta;let loops=0;while(acc>=1/120&&loops<30){step(1/120);acc-=1/120;loops++;}updateCam();updateUI();}tickWeather(delta);tickCaseScene(delta);tickAudio();renderFrame();}
  requestAnimationFrame(frame);
 }
 init();
