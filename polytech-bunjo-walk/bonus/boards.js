@@ -13,7 +13,7 @@ style.textContent=`
 #tourSheet button:last-child,#soloBoard{background:#ffd966}
 #tourSheet .viewport{flex:1;min-height:0;overflow:auto;touch-action:none;cursor:grab;overscroll-behavior:contain}
 #tourSheet .viewport img{display:block;margin:auto;max-width:none;pointer-events:none;user-select:none}
-#soloBoard{position:fixed;top:116px;left:12px;z-index:6;font-size:13px}
+#soloBoard{position:fixed;top:128px;left:12px;z-index:6;font-size:13px}
 #soloBoard.yayoi{top:calc(4% + 64px);left:4%}
 #extraBox #tourBoard{background:white;color:#123044}
 #extraBox:not(.hasBoard) #tourBoard,#extraBox.preview #tourBoard,#extraBox:not(.preview) #tourPanel{display:none}
@@ -35,10 +35,8 @@ style.textContent=`
  #extraBox.hasBoard header button{padding:7px 6px;font-size:clamp(11px,3.55vw,14px)}
  #extraBox.hasBoard.playing:not(.preview) #extraTitle{flex-basis:100%;font-size:13px;text-align:center}
 }
-@media(max-height:430px){#tourPanel{padding:6px;gap:5px}#soloBoard{top:92px;min-height:34px}}
-html.tourOrbit #map,html.tourOrbit body> :not(canvas):not(script):not(style):not(#tourNotice){display:none!important}
-#tourNotice{position:fixed;inset:0;z-index:12;display:grid;place-items:center;background:#123044 center/contain no-repeat;color:white;font:600 14px system-ui;text-shadow:0 1px 4px black}
-#tourNotice span{align-self:end;margin:12px;background:#123044dd;padding:8px 12px;border-radius:10px}
+@media(max-height:430px){#tourPanel{padding:6px;gap:5px}#soloBoard{top:106px;min-height:34px}}
+html.tourOrbit #map,html.tourOrbit body> :not(canvas):not(script):not(style){display:none!important}
 `;
 document.head.append(style);
 const sheet=document.createElement('dialog');sheet.id='tourSheet';sheet.setAttribute('aria-labelledby','sheetTitle');
@@ -83,9 +81,7 @@ if(!box){
  if(window===parent){
   const btn=document.createElement('button');btn.id='soloBoard';btn.textContent='プレゼンボード';btn.classList.toggle('yayoi',id==='Yamatai');btn.onclick=()=>show(id,window);document.body.append(btn)
  }
- if(id==='Mu')window.addEventListener('error',e=>{if(/WebGL context/i.test(e.message)&&!get('tourNotice')){
- const notice=document.createElement('div');notice.id='tourNotice';notice.style.backgroundImage='url('+new URL('Mu.webp',root)+')';notice.innerHTML='<span>3D散策にはWebGLが必要です</span>';document.body.append(notice);if(get('soloBoard'))get('soloBoard').style.zIndex=15
- }});
+
  return
 }
 get('extraActions').insertAdjacentHTML('afterbegin','<button id="tourBoard">プレゼンボード</button>');

@@ -79,7 +79,7 @@ body.map #extras{display:flex;align-items:center;gap:9px}
 <div id="extraList"><article>
 <button class="poster" data-file="Nakagin_Walk_v7.html"><img loading="lazy" src="bonus/Nakagin_Tour_v7.jpg" alt="共用廊下・渡り廊下・階段・代表室"><strong>中銀カプセルタワービル</strong><small>東京・銀座　／　1972年</small><small>渡り廊下やカプセル室を歩いて見学できます。一部は推定による再現です。</small></button>
 <button data-file="Nakagin_Walk_v7.html">見学する →</button><button class="lite" data-file="Nakagin_Walk_Lite_v7.html">軽量版</button>
-<a style="grid-column:1/-1;display:block;border-radius:10px;padding:13px;text-align:center;background:#123044;color:white;font-weight:bold;text-decoration:none" href="bonus/Nakagin_Walk_Lite_v7.html?v=33" target="_blank" rel="noopener">スマホ・Meta Questで見学 ↗</a><small style="grid-column:1/-1">軽量版を別タブで開きます。「視点・VR」で歩いて見学、またはMeta Quest 開始を選択します。</small></article><article><button class="poster" data-file="Yamatai_Walk.html"><img loading="lazy" src="bonus/Yamatai_Tour.jpg" alt="邪馬台国の祭殿と集落"><strong>邪馬台国</strong><small>弥生時代をイメージした架空の集落</small><small>祭殿・竪穴住居・稲田を歩いて見学できます。</small></button><button data-file="Yamatai_Walk.html">プレビュー</button><a style="display:grid;place-items:center;border-radius:10px;padding:12px;text-align:center;background:#dce9ea;color:#123044;font-weight:bold;text-decoration:none" href="bonus/Yamatai_Walk.html?v=36" target="_blank" rel="noopener">別タブで開く ↗</a></article><article><button class="poster" data-file="Mu_Walk.html"><img loading="lazy" src="bonus/Mu.webp" alt="ムー大陸の観光マップ"><strong>ムー大陸</strong><small>太陽の道をたどる架空の島</small><small>珊瑚の浜からハスの湖畔や太陽神殿へ歩いて散策できます。</small></button><button data-file="Mu_Walk.html">プレビュー</button><a style="display:grid;place-items:center;border-radius:10px;padding:12px;text-align:center;background:#dce9ea;color:#123044;font-weight:bold;text-decoration:none" href="bonus/Mu_Walk.html?v=36" target="_blank" rel="noopener">別タブで開く ↗</a></article></div></dialog><script src="bonus/boards.js?v=36"></script>
+<a style="grid-column:1/-1;display:block;border-radius:10px;padding:13px;text-align:center;background:#123044;color:white;font-weight:bold;text-decoration:none" href="bonus/Nakagin_Walk_Lite_v7.html?v=33" target="_blank" rel="noopener">スマホ・Meta Questで見学 ↗</a><small style="grid-column:1/-1">軽量版を別タブで開きます。「視点・VR」で歩いて見学、またはMeta Quest 開始を選択します。</small></article><article><button class="poster" data-file="Yamatai_Walk.html"><img loading="lazy" src="bonus/Yamatai_Tour.jpg" alt="邪馬台国の祭殿と集落"><strong>邪馬台国</strong><small>弥生時代をイメージした架空の集落</small><small>祭殿・竪穴住居・稲田を歩いて見学できます。</small></button><button data-file="Yamatai_Walk.html">プレビュー</button><a style="display:grid;place-items:center;border-radius:10px;padding:12px;text-align:center;background:#dce9ea;color:#123044;font-weight:bold;text-decoration:none" href="bonus/Yamatai_Walk.html?v=37" target="_blank" rel="noopener">別タブで開く ↗</a></article><article><button class="poster" data-file="Mu_Walk.html"><img loading="lazy" src="bonus/Mu.webp" alt="ムー大陸の観光マップ"><strong>ムー大陸</strong><small>太陽の道をたどる架空の島</small><small>珊瑚の浜からハスの湖畔や太陽神殿へ歩いて散策できます。</small></button><button data-file="Mu_Walk.html">プレビュー</button><a style="display:grid;place-items:center;border-radius:10px;padding:12px;text-align:center;background:#dce9ea;color:#123044;font-weight:bold;text-decoration:none" href="bonus/Mu_Walk.html?v=37" target="_blank" rel="noopener">別タブで開く ↗</a></article></div></dialog><script src="bonus/boards.js?v=37"></script>
 <div id="help" class="panel">読み込み中…</div>
 <div id="lot" class="panel"></div>
 <button id="view">番地メニュー</button>
@@ -166,7 +166,7 @@ body.map #extras{display:flex;align-items:center;gap:9px}
   </section>
 </dialog>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js"}}</script>
-<script type="module">
+<script src="bonus/street.js?v=37"></script><script type="module">
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {computeBoundsTree, acceleratedRaycast} from 'three-mesh-bvh';
@@ -184,6 +184,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
+let moveResidents;
 scene.background = new THREE.Color(0xbfe0f5);
 scene.fog = new THREE.Fog(0xbfe0f5, 150, 450);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x667755, 1.2);
@@ -487,6 +488,8 @@ new GLTFLoader().load('town.glb', gltf => {
   $('help').innerHTML = touch
     ? '左下の方向キー：移動<br>画面をドラッグ：見回す'
     : '方向キー / WASD：移動（Shiftで走る）<br>クリック：マウスで見回す（Escで解除）<br>ドラッグでも見回せます　V：番地メニュー';
+  moveResidents=streetLife(THREE,scene,false,()=>.018);
+  moveResidents(0,pos.x,pos.z);
   ready = true;
   // upload.html の一覧から来たときは、その番地の前に立つ
   const want = lots.find(l => l.name === new URLSearchParams(location.hash.slice(1)).get('lot'));
@@ -826,7 +829,7 @@ for(const card of $('extraList').querySelectorAll('[data-file]'))card.onclick=()
  frame.title=card.closest('article').querySelector('strong').textContent;
  frame.allow='accelerometer; gyroscope; magnetometer; xr-spatial-tracking; fullscreen';
  const tour=/^(Mu|Yamatai)_Walk[.]html$/.exec(card.dataset.file);
- frame.src='bonus/'+card.dataset.file+(tour?'?v=36&preview=1':'?v=34');
+ frame.src='bonus/'+card.dataset.file+(tour?'?v=37&preview=1':'?v=34');
  heading.textContent=frame.title;back.textContent='一覧に戻る';
  extra.classList.add('playing');if(tour)window.prepareTour(frame,tour[1]);else frame.onload=()=>frame.focus();
  extra.append(frame);back.focus()
@@ -1055,6 +1058,7 @@ renderer.setAnimationLoop(() => {
     camera.position.set(pos.x, pos.y + EYE, pos.z);
     camera.rotation.set(pitch, yaw, 0);
   }
+  if(ready) moveResidents(dt,pos.x,pos.z);
   moveDoors(dt);
   if ((lampTimer += dt) > 0.5) { lampTimer = 0; pickLamps(); }
   const lot = lots.find(l => pos.x >= l.box.min.x && pos.x <= l.box.max.x && pos.z >= l.box.min.z && pos.z <= l.box.max.z);
