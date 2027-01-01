@@ -40,7 +40,7 @@ function menu(){
  menuResume=active&&!fall;let a=section('体験条件','条件変更はここだけで行います。適用すると地上から再開します。','足場｜設定');
  let group=el('div',null,'setting-grid');a.append(group);
  let ty=selectField(group,'足場の種類',Object.entries(types),type);
- let rr=selectField(group,'手すり',[['full','あり（標準）'],['missing','なし（中段階段外側の一部）'],['deck','なし（2層作業床外側の一部）']],rail);
+ let rr=selectField(group,'手すり',[['full','あり（標準）'],['missing','なし（中段階段外側の一部）'],['deck','なし（2層作業床外側の一部）'],['none','なし（全て撤去・事故状況再現）']],rail);
  let lo=selectField(group,'運搬する資材',Object.entries(loads).map(([k,v])=>[k,k==='empty'?'荷物なし（空荷）':v.name]),load);
  let wt=selectField(group,'資材の質量（仮想）',[3,5,10,15,20,25].map(v=>[v,v+' kg']),weight);
  let gr=selectField(group,'持ち方',Object.entries(grips).map(([k,v])=>[k,v.label]),grip);
@@ -102,6 +102,7 @@ function support(x,z,y,prior,probe=false){
 function currentPoint(){return {x:player.x,y:player.y,z:player.z,stair:player.surface?.kind==='stair',level:player.surface?.level||0,segment:player.surface?.i??-1}}
 function openEdge(s,x,z){
  if(!s)return false;
+ if(rail==='none'&&s.kind!=='ground')return true;
  if(rail==='missing'&&s.kind==='stair'&&s.i===1&&x>geo.l+dim().bay*.10&&x<geo.r-dim().bay*.10&&z<=s.z0+.005)return true;
  if(rail==='deck'&&s.id==='main2'&&x>geo.workEnd+.25&&x<geo.workEnd+dim().bay-.25&&z<=.004)return true;
  return false
@@ -137,11 +138,12 @@ function updateHUD(){
  let p=fallPoint(),mag=Math.max(Math.abs(balance),Math.abs(longBalance)),current=player.surface;
  $('height').textContent=Math.max(0,p.y).toFixed(2);$('max').textContent=topHeight().toFixed(2);$('progress').style.width=(Math.max(0,visited.size-1)/3*100).toFixed(1)+'%';$('needle').style.left=(50+balance*48).toFixed(1)+'%';$('foreNeedle').style.left=(50+longBalance*48).toFixed(1)+'%';
  $('route').textContent=fall?'仮想の落下':current?.kind==='stair'?'階段・自由昇降':current?.level?current.level+'層｜作業床を自由に移動':'地上｜足場の入口';
- $('load').textContent=done?'荷下ろし済み・空荷':loadLabel();$('equipment').textContent='手すり：'+(rail==='full'?'あり':'一部なし')+'｜ハーネス：'+harnessLabel();
+ $('load').textContent=done?'荷下ろし済み・空荷':loadLabel();$('equipment').textContent='手すり：'+(rail==='full'?'あり':rail==='none'?'全てなし（事故再現）':'一部なし')+'｜ハーネス：'+harnessLabel();
  $('dims').textContent='層高 '+dim().h.toFixed(2)+' m ・階段幅 '+(dim().tread*1000).toFixed(0)+' mm';
  $('state').textContent=fall?(fall.contact?'接触・停止':'落下の再現中'):mag>.67?'危険：バランスが崩れています':nearDrop()&&held?'荷受け場所に到着':current?.kind==='stair'?'階段上':current?.level?current.level+'層の作業床':'地上・昇降口';
  $('state').className=fall||mag>.67?'danger':mag>.38?'warn':'';
  let msg=fall?(fall.contact?'落下動作が停止しました。':'仮想の落下を表示中。'):mag>.67?'ふらつきが大きい。移動を止め、運搬方法を見直しましょう。':nearDrop()&&held?'荷受け場所です。荷下ろしできます。':visited.has(3)&&player.y<.01&&!held?'地上へ戻りました。続けて歩くか体験を終了できます。':'自由歩行：WASD / 方向ボタン、ドラッグで視点移動。';
+ if(!fall&&rail==='none')msg='全ての手すりを撤去した事故状況の再現です。現場では立入を中止します。';
  if(!fall&&rail==='missing'&&current?.i===1)msg='外側手すり欠落。現場では立入を中止し責任者に報告します。';
  if(!fall&&rail==='deck'&&current?.id==='main2'&&player.x<geo.workEnd+dim().bay)msg='作業床端部の手すり欠落。現場では立入を中止します。';
  if(!fall&&held&&current?.kind==='stair'&&loads[load].width>dim().tread+.015&&rail==='full')msg='資材幅が階段幅を超えています。現場では無理に通行せず運搬方法を変更します。';
@@ -354,8 +356,10 @@ function buildTower(){
   for(let sg of [-1,1]){
    let zz=z+sg*(d.tread*.50+.018),a=[st.startX,st.y,zz],b=[st.endX,st.y+h,zz],outerSide=i===1&&sg<0;
    let A=new T.Vector3(...a),B=new T.Vector3(...b),v=B.clone().sub(A),stringer=box(g,v.length(),.10,.036,(a[0]+b[0])/2,(a[1]+b[1])/2-.075,zz,steel);stringer.rotation.z=Math.atan2(v.y,v.x);
-   for(let ht of [.50,1.0]){for(let [t0,t1,grp] of (outerSide?[[0,.10,g],[.10,.90,edgeRailGroup],[.90,1,g]]:[[0,1,g]])){pipe(grp,[a[0]+v.x*t0,a[1]+h*t0+ht,zz],[a[0]+v.x*t1,a[1]+h*t1+ht,zz],.021,steel,10)}}
-   for(let t of [0,.10,.50,.90,1]){if(!outerSide&&[.10,.90].includes(t))continue;let x=a[0]+v.x*t,y=a[1]+h*t,grp=outerSide&&t===.50?edgeRailGroup:g;pipe(grp,[x,y-.09,zz],[x,y+1.01,zz],.022,steel,10);box(grp,.063,.037,.063,x,y+.51,zz,blue)}
+   if(rail!=='none'){
+    for(let ht of [.50,1.0]){for(let [t0,t1,grp] of (outerSide?[[0,.10,g],[.10,.90,edgeRailGroup],[.90,1,g]]:[[0,1,g]])){pipe(grp,[a[0]+v.x*t0,a[1]+h*t0+ht,zz],[a[0]+v.x*t1,a[1]+h*t1+ht,zz],.021,steel,10)}}
+    for(let t of [0,.10,.50,.90,1]){if(!outerSide&&[.10,.90].includes(t))continue;let x=a[0]+v.x*t,y=a[1]+h*t,grp=outerSide&&t===.50?edgeRailGroup:g;pipe(grp,[x,y-.09,zz],[x,y+1.01,zz],.022,steel,10);box(grp,.063,.037,.063,x,y+.51,zz,blue)}
+   }
   }
   if(harness==='linked'){pipe(g,[st.startX,st.y+2,z],[st.endX,st.y+h+2,z],.010,anchorMat);for(let [x,y] of [[st.startX,st.y],[st.endX,st.y+h]]){let zSide=z===z1?0:front;pipe(g,[x,y+.12,zSide],[x,y+2,zSide],.024,dark);pipe(g,[x,y+2,zSide],[x,y+2,z],.024,dark)}}
  }
@@ -364,11 +368,15 @@ function buildTower(){
  // Each group is split in the mesh pass to preserve visibility without re-rendering.
  let at=dropPoint;box(g,.72,.007,.43,at.x,at.y+.006,at.z,stripe);
  function sign(text1,text2,x,y,z,rot=0){let c=document.createElement('canvas');c.width=256;c.height=128;let q=c.getContext('2d');q.fillStyle='#23564c';q.fillRect(0,0,256,128);q.strokeStyle='#f1e7c8';q.lineWidth=5;q.strokeRect(5,5,246,118);q.fillStyle='white';q.textAlign='center';q.font='bold 31px sans-serif';q.fillText(text1,128,49);q.font='22px sans-serif';q.fillText(text2,128,94);let tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;let m=new T.Mesh(new T.PlaneGeometry(.58,.29),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}));m.position.set(x,y,z);m.rotation.y=rot;g.add(m)}
+ // パイロンは足場の周囲を囲い、事故再現時も立入禁止区域を視覚的に示す。
+ const coneOrange=mat('trafficCone',0xf06a27,.03,.68),coneWhite=mat('trafficConeBand',0xf4f1dc,.02,.72);
+ const conePoints=[[outer-.32,front-.72],[workEnd-.32,front-.72],[left-.34,front-.72],[right+.34,front-.72],[right+.38,w+.55],[right+.38,returnEnd+.46],[workEnd-.30,returnEnd+.46],[outer-.32,returnEnd+.46]];
+ for(let [x,z] of conePoints){let c=new T.Mesh(new T.ConeGeometry(.14,.44,12),coneOrange);c.position.set(x,.22,z);g.add(c);let band=new T.Mesh(new T.CylinderGeometry(.115,.125,.055,12),coneWhite);band.position.set(x,.27,z);g.add(band);let top=new T.Mesh(new T.CylinderGeometry(.035,.035,.025,10),coneOrange);top.position.set(x,.46,z);g.add(top)}
  sign('昇降口','階段を使用',r+.22,1.14,z1+.24,Math.PI/2);
  for(let lev=1;lev<=3;lev++)sign(lev+'層','作業床',lev===2?r+.22:l-.22,lev*h+1.34,.10,Math.PI);
  sign('荷受け場所','最上層 '+top.toFixed(2)+'m',at.x,top+1.37,w+.12,Math.PI);
  // Batching keeps standalone draw calls low on phones and Quest.
- batchTower(g);batchTower(edgeRailGroup);batchTower(deckRailGroup);edgeRailGroup.visible=rail!=='missing';deckRailGroup.visible=rail!=='deck';
+ batchTower(g);batchTower(edgeRailGroup);batchTower(deckRailGroup);edgeRailGroup.visible=rail!=='missing'&&rail!=='none';deckRailGroup.visible=rail!=='deck'&&rail!=='none';
  for(let o of g.children)if(o.isMesh&&!o.material.isMeshBasicMaterial){o.castShadow=true;o.receiveShadow=true}
  if(renderer?.shadowMap){renderer.shadowMap.needsUpdate=true}
 }
@@ -379,7 +387,7 @@ function crate(g,w,h,d,loc){const board=surface('crate',0xddb68a,0,.88,'wood'),e
 }
 function syncModel(){
  if(!render3)return;
- let spec=loads[load];if(edgeRailGroup)edgeRailGroup.visible=rail!=='missing';if(deckRailGroup)deckRailGroup.visible=rail!=='deck';if(fallCargo&&!fall){clearGroup(fallCargo);fallCargo.visible=false}for(let k of Object.keys(types)){let g=baseModel?.getObjectByName(k);if(g)g.visible=k===type}for(let g of [firstCargo,stageCargo,goalCargo,avatar])clearGroup(g);
+ let spec=loads[load];if(edgeRailGroup)edgeRailGroup.visible=rail!=='missing'&&rail!=='none';if(deckRailGroup)deckRailGroup.visible=rail!=='deck'&&rail!=='none';if(fallCargo&&!fall){clearGroup(fallCargo);fallCargo.visible=false}for(let k of Object.keys(types)){let g=baseModel?.getObjectByName(k);if(g)g.visible=k===type}for(let g of [firstCargo,stageCargo,goalCargo,avatar])clearGroup(g);
  const sleeve=mat('sleeve',0x356a88,0,.9),glove=mat('glove',0xe2d6bc,0,.93),boots=mat('boots',0x283238,0,.8),helmet=mat('helmet',0xf1c451,0,.36);
  // Upper-body first-person representation: both forearms reach around the two corners of the held crate.
  if(load!=='empty'&&held&&!done&&!fall){
@@ -436,13 +444,15 @@ function makeSoftwareWorld(){
  let list=[],{front,back,w,l,r,left,right,workEnd,outer,returnEnd,blockMinX,blockMaxX,blockMinZ,blockMaxZ}=geo,top=topHeight(),d=dim();
  const face=(v,c)=>list.push({v,c}),line=(a,b,c,width=.028)=>list.push({v:[a,b],c,width});
  const horizontal=(xa,xb,za,zb,y,c)=>face([[xa,y,za],[xb,y,za],[xb,y,zb],[xa,y,zb]],c);
- const railSeg=(a,b,y)=>{for(let ht of [.5,1])line([a[0],y+ht,a[1]],[b[0],y+ht,b[1]],'#71848b',.042);face([[a[0],y,a[1]],[b[0],y,b[1]],[b[0],y+.12,b[1]],[a[0],y+.12,a[1]]],'#87989d')};
+ const railSeg=(a,b,y)=>{if(rail==='none')return;for(let ht of [.5,1])line([a[0],y+ht,a[1]],[b[0],y+ht,b[1]],'#71848b',.042);face([[a[0],y,a[1]],[b[0],y,b[1]],[b[0],y+.12,b[1]],[a[0],y+.12,a[1]]],'#87989d')};
  horizontal(outer-5,right+5,front-7,returnEnd+5,-.035,'#9b9485');list[list.length-1].ground=true;
  for(let p of site.plates){horizontal(p.a,p.b,p.z0,p.z1,.008,['#737a7b','#7b7e7d','#666c6e'][p.i%3]);let z=(p.z0+p.z1)/2;for(let x of [p.a+.13,p.b-.13])horizontal(x-.05,x+.05,z-.026,z+.026,.011,'#3f4140');line([p.a+.04,.011,p.z0+.04],[p.b-.04,.011,p.z0+.04],'#66605a',.009);line([p.a+.30,.010,p.z0+.30],[p.b-.45,.010,p.z0+.37],'#919390',.008)}
  for(let f of site.fences){let dx=f.bx-f.ax,dz=f.bz-f.az,n=Math.hypot(dx,dz);if(!f.mesh){face([[f.ax,.05,f.az],[f.bx,.05,f.bz],[f.bx,1.98,f.bz],[f.ax,1.98,f.az]],'#d0d3cd');for(let i=.15;i<n;i+=.16){let x=f.ax+dx*i/n,z=f.az+dz*i/n;line([x,.08,z],[x,1.97,z],'#aab4b1',.015)}}else{for(let i=.1;i<n;i+=.12){let x=f.ax+dx*i/n,z=f.az+dz*i/n;line([x,.17,z],[x,1.92,z],'#829497',.008)}for(let y=.25;y<1.93;y+=.14)line([f.ax,y,f.az],[f.bx,y,f.bz],'#829497',.008);line([f.ax,.17,f.az],[f.bx,1.94,f.bz],'#53696c',.032)}
   for(let y of [.15,1.95])line([f.ax,y,f.az],[f.bx,y,f.bz],'#637579',.052);for(let [x,z] of [[f.ax,f.az],[f.bx,f.bz]])line([x,0,z],[x,2.14,z],'#53696c',.075)
  }
  for(let z of [site.g0-.78,site.g1+.78]){let x=site.x1+.06;face([[x,1.28,z-.475],[x,1.28,z+.475],[x,1.755,z+.475],[x,1.755,z-.475]],'#efefe8');face([[x+.002,1.65,z-.475],[x+.002,1.65,z+.475],[x+.002,1.755,z+.475],[x+.002,1.755,z-.475]],'#176c49');for(let y of [1.43,1.52])line([x+.004,y,z-.33],[x+.004,y,z+.33],'#a3302c',.025)}
+ const conePoints=[[outer-.32,front-.72],[workEnd-.32,front-.72],[left-.34,front-.72],[right+.34,front-.72],[right+.38,w+.55],[right+.38,returnEnd+.46],[workEnd-.30,returnEnd+.46],[outer-.32,returnEnd+.46]];
+ for(let [x,z] of conePoints){face([[x-.14,.02,z-.07],[x+.14,.02,z-.07],[x,.44,z-.07]],'#ed6829');face([[x-.14,.02,z+.07],[x+.14,.02,z+.07],[x,.44,z+.07]],'#ed6829');line([x-.11,.25,z-.075],[x+.11,.25,z-.075],'#f1eee2',.055)}
  let xs=[outer,workEnd,workEnd+d.bay,workEnd+2*d.bay,workEnd+3*d.bay,left,l,r,right];
  for(let x of xs)for(let z of [0,w,front]){if(z===front&&x<left)continue;line([x,.03,z],[x,top+1.05,z],'#829398',d.post);if(type==='Wedge')for(let y=.45;y<top+1;y+=.45)line([x-.043,y,z],[x+.043,y,z],'#4d6268',.065)}
  let solid=[[[blockMinX,0,blockMinZ],[blockMaxX,0,blockMinZ],[blockMaxX,top+1.7,blockMinZ],[blockMinX,top+1.7,blockMinZ]],[[blockMinX,0,blockMinZ],[blockMinX,0,blockMaxZ],[blockMinX,top+1.7,blockMaxZ],[blockMinX,top+1.7,blockMinZ]]];for(let a of solid)face(a,'#c3c1b6');
