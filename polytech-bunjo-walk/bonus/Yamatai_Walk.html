@@ -88,7 +88,7 @@ const npcNames=['Villager_Rice_Farmer','Villager_Pottery_Artisan','Villager_Jade
 let pins=[],got=new Set,done=false,map=false,near=-1,keys={},dx=0,dy=0,yaw=0,pitch=.105,X=0,Z=23;
 npc.forEach(([x,z])=>{let pin=new T.Mesh(new T.OctahedronGeometry(.29),new T.MeshBasicMaterial({color:0xffda57}));pin.position.set(x,2.65,z);pins.push(pin);S.add(pin)});
 async function loadVillage(){
- const response=await fetch('./Yamatai.glb?v=4');if(!response.ok)throw Error('GLB HTTP '+response.status);
+ const response=await fetch('./Yamatai.glb?v=5');if(!response.ok)throw Error('GLB HTTP '+response.status);
  const buffer=await response.arrayBuffer(),v=new DataView(buffer);
  if(v.getUint32(0,true)!==0x46546c67||v.getUint32(4,true)!==2)throw Error('GLB形式が不正です');
  const len=v.getUint32(12,true),doc=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,len))),base=28+len;
