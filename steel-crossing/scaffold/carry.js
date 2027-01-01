@@ -21,6 +21,29 @@ const dim=()=>dims[type],topHeight=()=>3*dim().h;
 const loadLabel=()=>load==='empty'?'空荷':loads[load].name+' '+weight+' kg・'+grips[grip].label;
 const harnessLabel=()=>({none:'なし',loose:'装着・未接続',linked:'装着・接続（仮定）'})[harness];
 const missingRail=()=>rail==='missing';
+// Ver.8: fictional symptom profiles, independent from diagnoses or actual risk thresholds.
+const profiles={
+ alcohol:{label:'飲酒・酩酊',lat:.34,fore:.16,lag:.34,drift:.25,vision:.18},
+ dizzy:{label:'めまい・ふらつき',lat:.48,fore:.18,lag:.13,drift:.23,vision:.10},
+ sleep:{label:'睡眠不足',lat:.13,fore:.10,lag:.40,drift:.06,vision:.10},
+ fatigue:{label:'疲労',lat:.19,fore:.28,lag:.22,drift:.10,vision:0},
+ heat:{label:'暑熱による体調不良',lat:.23,fore:.32,lag:.24,drift:.12,vision:.13},
+ sugar:{label:'低血糖に伴う症状',lat:.28,fore:.24,lag:.22,drift:.13,vision:.16},
+ pressure:{label:'血圧異常に伴うめまい等',lat:.40,fore:.16,lag:.15,drift:.20,vision:.12},
+ vision:{label:'視界不良',lat:.06,fore:.08,lag:.16,drift:.03,vision:.50}
+};
+let health=Object.fromEntries(Object.keys(profiles).map(k=>[k,0])),floorRisk='normal',weather='dry',wind='none',lighting='day',obstacles=false,fallingObjects=false,midrail=true,toeboard=true;
+let simClock=0,velocity={x:0,z:0},previousYaw=null,runNow=false,crouchNow=false,leanNow=false,vrRun=false,vrCrouch=false,tripCooldown=0,dropEvent=null,dropMesh=null,weatherFX=null,skyLight=null,sunLight=null;
+const healthEffect=()=>Object.keys(profiles).reduce((a,k)=>{let n=health[k]/3;for(let p of ['lat','fore','lag','drift','vision'])a[p]+=profiles[k][p]*n;return a},{lat:0,fore:0,lag:0,drift:0,vision:0});
+const healthText=()=>Object.keys(profiles).filter(k=>health[k]>0).map(k=>profiles[k].label+'・'+['','軽度','中度','重度'][health[k]]).join('／')||'通常';
+const wet=()=>weather==='rain'||weather==='snow'||weather==='ice';
+const hazardRect=()=>({x0:geo.workEnd+.17,x1:geo.workEnd+dim().bay-.16,z0:.005,z1:.50,y:2*dim().h});
+function inHazard(x,z,y){let a=hazardRect();return Math.abs(y-a.y)<.29&&x>a.x0&&x<a.x1&&z>a.z0&&z<a.z1}
+const obstacleRect=()=>({x0:geo.workEnd+2*dim().bay+.10,x1:geo.workEnd+2*dim().bay+.65,z0:.15,z1:.58,y:dim().h});
+function inObstacle(x,z,y){let a=obstacleRect();return obstacles&&Math.abs(y-a.y)<.22&&x>a.x0-.08&&x<a.x1+.08&&z>a.z0-.08&&z<a.z1+.08}
+function resetMotion(){velocity={x:0,z:0};previousYaw=null;runNow=crouchNow=leanNow=vrRun=vrCrouch=false;tripCooldown=0;simClock=0;dropEvent=null;lookDrag=null;}
+function halt(){keys.clear();vrInput.clear();vrTravel=false;velocity={x:0,z:0};runNow=false;}
+
 
 let type=types[params.get('type')]?params.get('type'):'Frame',load='empty',active=false,held=false,reached=false,done=false,dist=0,balance=0,peak=0,unstable=0,pauses=0,movePrev=false,elapsed=0,view='first',last=performance.now(),quizAt=0,score=0,resultReason='',render3=false,modelReady=false,baseModel=null,renderer,scene,camera,firstCargo,avatar,stageCargo,goalCargo,lookDir=0,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let phase='up',fallStyle='stair',fall=null,maxHeight=0,fallCargo=null,edgeRailGroup=null,deckRailGroup=null;
@@ -35,9 +58,9 @@ function goBack(){if(parent!==window)parent.postMessage({type:'steel-return-lots
 function selectField(a,title,options,current){
  let row=el('label',null,'condition');row.append(el('strong',title));let input=el('select');for(let [val,label] of options){let o=el('option',label);o.value=val;input.append(o)}input.value=String(current);row.append(input);a.append(row);return input
 }
-function resumeWalk(){if(fall)return;active=true;$('modal').hidden=true;['hud','actions','pad','msg'].forEach(id=>$(id).classList.remove('hidden'));keys.clear();updateHUD()}
+function resumeWalk(){if(fall)return;halt();active=true;$('modal').hidden=true;['hud','actions','pad','msg'].forEach(id=>$(id).classList.remove('hidden'));keys.clear();updateHUD()}
 function menu(){
- menuResume=active&&!fall;let a=section('体験条件','条件変更はここだけで行います。適用すると地上から再開します。','足場｜設定');
+ if(fall&&active)return;menuResume=active&&!fall;halt();let a=section('体験条件','条件変更はここだけで行います。適用すると地上から再開します。','足場｜設定');
  let group=el('div',null,'setting-grid');a.append(group);
  let ty=selectField(group,'足場の種類',Object.entries(types),type);
  let rr=selectField(group,'手すり',[['full','あり（標準）'],['missing','なし（中段階段外側の一部）'],['deck','なし（2層作業床外側の一部）'],['none','なし（全て撤去・事故状況再現）']],rail);
@@ -46,11 +69,21 @@ function menu(){
  let gr=selectField(group,'持ち方',Object.entries(grips).map(([k,v])=>[k,v.label]),grip);
  let ha=selectField(group,'フルハーネス型墜落制止用器具',[['none','なし'],['loose','あり・未接続'],['linked','あり・指定取付設備に接続（仮定）']],harness);
  let fs=selectField(group,'姿勢を崩した場合',[['stair','転倒・転落・墜落を再現'],['stop','危険予知：転落前に自動停止']],fallStyle==='stop'?'stop':'stair');
- let label=el('label',null,'small'),ck=el('input');ck.type='checkbox';ck.checked=reduce;label.append(ck,document.createTextNode(' 画面の揺れを抑える（VR落下時は暗転を優先）'));group.append(label);
+ let mr=selectField(group,'中桟',[['true','あり'],['false','なし']],String(midrail));let tb=selectField(group,'幅木',[['true','あり'],['false','なし']],String(toeboard));
+ let fr=selectField(group,'作業床',[['normal','標準'],['gap','2層：布板1枚欠落'],['loose','2層：布板の固定不良（模式）']],floorRisk);
+ let we=selectField(group,'天候・床面',[['dry','晴天・乾燥'],['rain','雨・濡れ'],['snow','雪・積雪'],['ice','凍結']],weather);
+ let wi=selectField(group,'風',[['none','弱い／なし'],['strong','強風']],wind);
+ let li=selectField(group,'時間帯',[['day','昼'],['night','夜間']],lighting);
+ let ob=selectField(group,'整理整頓',[['false','障害物なし'],['true','1層：通路に資材']],String(obstacles));
+ let dr=selectField(group,'上層からの落下物',[['false','なし'],['true','落下物の危険を再現']],String(fallingObjects));
+ a.append(el('h3','身体・健康状態（仮想）'));let hg=el('div',null,'setting-grid');a.append(hg);let hs={};
+ for(let [k,p] of Object.entries(profiles))hs[k]=selectField(hg,p.label,[[0,'なし'],[1,'軽度'],[2,'中度'],[3,'重度']],health[k]);
+ a.append(el('p','身体状態は複数選択できます。病名・血圧値・飲酒量と症状の強さは対応付けません。血圧が高いだけではふらつくとは限らず、症状のある場面の模式的再現です。体調不良時は実作業を中止して報告することを学びます。','warn small'));
+ let label=el('label',null,'small'),ck=el('input');ck.type='checkbox';ck.checked=reduce;label.append(ck,document.createTextNode(' 画面の揺れを抑える（VR落下時は暗転を優先）'));hg.append(label);
  let sync=()=>{wt.disabled=gr.disabled=lo.value==='empty'};lo.onchange=sync;sync();
  a.append(el('p','VRは座位または十分に障害物のない場所で、実際に歩かずスティックや視線で操作してください。気分が悪くなったら中止します。','warn small'));
  a.append(el('p','質量・持ち方・重心は仮想比較用。表示値は安全限界ではありません。代表規格：枠組 H1700／L1829／幅1219 mm、くさび H1800／L1800／幅1200 mm。手すりなし・未接続は不安全状態の学習用です。接続時も落下距離や取付設備などの条件により結果は異なります。','warn small'));
- btn(a,'条件を適用して地上から開始',null,()=>{let change=type!==ty.value;type=ty.value;rail=rr.value;load=lo.value;weight=Number(wt.value);grip=gr.value;harness=ha.value;fallStyle=fs.value;reduce=ck.checked;if(change)makeRoute();swCache=null;if(render3)buildTower();start(load)},true);
+ btn(a,'条件を適用して地上から開始',null,()=>{let change=type!==ty.value;type=ty.value;rail=rr.value;load=lo.value;weight=Number(wt.value);grip=gr.value;harness=ha.value;fallStyle=fs.value;reduce=ck.checked;midrail=mr.value==='true';toeboard=tb.value==='true';floorRisk=fr.value;weather=we.value;wind=wi.value;lighting=li.value;obstacles=ob.value==='true';fallingObjects=dr.value==='true';health=Object.fromEntries(Object.entries(hs).map(([k,v])=>[k,Number(v.value)]));if(change)makeRoute();swCache=null;if(render3)buildTower();start(load)},true);
  if(menuResume)btn(a,'変更せず歩行に戻る',null,resumeWalk);
  btn(a,'危険箇所の短縮教材を開く',null,()=>location.assign('./?lesson=1'));
  btn(a,'分譲地に戻る',null,goBack);sources(a)
@@ -93,7 +126,7 @@ function surfaceHeight(s,x){return s.kind==='stair'?s.y+clamp((x-s.startX)/(s.en
 function contains(s,x,z,pad=0){return x>=s.x0-pad&&x<=s.x1+pad&&z>=s.z0-pad&&z<=s.z1+pad}
 function insideHouse(x,z,r=bodyRadius){return x>geo.blockMinX-r&&x<geo.blockMaxX+r&&z>geo.blockMinZ-r&&z<geo.blockMaxZ+r}
 function support(x,z,y,prior,probe=false){
- let matches=[];for(let s of surfaces){if(!contains(s,x,z,.001))continue;if(s.kind==='ground'&&(insideHouse(x,z,probe?0:bodyRadius)||siteBlocked(x,z,probe?0:bodyRadius)))continue;let sy=surfaceHeight(s,x),dh=sy-y;if(dh>.27||dh<-.27)continue;
+ let matches=[];for(let s of surfaces){if(!contains(s,x,z,.001))continue;if(floorRisk==='gap'&&s.id==='main2'&&inHazard(x,z,y))continue;if(s.kind==='ground'&&(insideHouse(x,z,probe?0:bodyRadius)||siteBlocked(x,z,probe?0:bodyRadius)))continue;let sy=surfaceHeight(s,x),dh=sy-y;if(dh>.27||dh<-.27)continue;
   if(s.kind==='stair'&&s!==prior&&!probe){let end=Math.min(Math.abs(x-s.startX),Math.abs(x-s.endX));if(end>.24&&prior?.kind!=='stair')continue}
   matches.push({s,y:sy})}
  // The stair wins over the ground near its entrance; elevated floors win at their own height.
@@ -102,6 +135,7 @@ function support(x,z,y,prior,probe=false){
 function currentPoint(){return {x:player.x,y:player.y,z:player.z,stair:player.surface?.kind==='stair',level:player.surface?.level||0,segment:player.surface?.i??-1}}
 function openEdge(s,x,z){
  if(!s)return false;
+ if(floorRisk==='gap'&&s.id==='main2'&&inHazard(x,z,s.y))return true;
  if(rail==='none'&&s.kind!=='ground')return true;
  if(rail==='missing'&&s.kind==='stair'&&s.i===1&&x>geo.l+dim().bay*.10&&x<geo.r-dim().bay*.10&&z<=s.z0+.005)return true;
  if(rail==='deck'&&s.id==='main2'&&x>geo.workEnd+.25&&x<geo.workEnd+dim().bay-.25&&z<=.004)return true;
@@ -120,10 +154,11 @@ function moveTry(vx,vz,dt){
  let hit=safeSupport(xx,zz,player.y,p);
  if(!hit&&openEdge(p,xx,zz)&&!support(xx,zz,player.y,p,true)){beginFall('edge',{x:dx,z:dz});return false}
  if(!hit){let h1=safeSupport(xx,player.z,player.y,p);if(h1){hit=h1;zz=player.z}else{let h2=safeSupport(player.x,zz,player.y,p);if(h2){hit=h2;xx=player.x}else return false}}
+ if(inObstacle(xx,zz,hit.y)&&!inObstacle(player.x,player.z,player.y)||floorRisk==='loose'&&inHazard(xx,zz,hit.y)&&!inHazard(player.x,player.z,player.y)){if(tripCooldown<=0){tripCooldown=1.4;longBalance=clamp(longBalance+(runNow?.87:.45),-1,1);balance=clamp(balance+.30,-1,1);if(runNow||Math.hypot(balance,longBalance)>.95){beginFall('landing');return false}}}
  player.x=xx;player.z=zz;player.y=hit.y;player.surface=hit.s;return true
 }
 function start(k){
- load=k;active=true;held=k!=='empty';reached=false;done=false;phase='up';fall=null;fallSeed=null;maxHeight=0;dist=balance=longBalance=fatigue=peak=unstable=pauses=elapsed=walkTime=0;movePrev=false;resultReason='';keys.clear();view='first';lookYaw=Math.PI;lookPitch=-.16;player={x:site.x1+1.15,y:0,z:geo.z1,surface:surfaces[0]};visited=new Set([0]);motion={x:0,z:0};$('modal').hidden=true;
+ load=k;active=true;held=k!=='empty';reached=false;done=false;phase='up';fall=null;fallSeed=null;maxHeight=0;dist=balance=longBalance=fatigue=peak=unstable=pauses=elapsed=walkTime=0;movePrev=false;resultReason='';keys.clear();view='first';lookYaw=Math.PI;lookPitch=-.16;player={x:site.x1+1.15,y:0,z:geo.z1,surface:surfaces[0]};visited=new Set([0]);motion={x:0,z:0};resetMotion();$('modal').hidden=true;
  ['hud','actions','pad','msg'].forEach(id=>$(id).classList.remove('hidden'));$('kind').textContent=types[type];$('mode').textContent=render3?'一人称3D・自由歩行':'一人称簡易表示（WebGL非対応）';$('phone').disabled=!render3;$('quest').disabled=!render3||!vrSupport;$('fallShade').style.opacity=0;syncModel();updateHUD()
 }
 function canMove(){return active&&!fall}
@@ -139,6 +174,7 @@ function updateHUD(){
  $('height').textContent=Math.max(0,p.y).toFixed(2);$('max').textContent=topHeight().toFixed(2);$('progress').style.width=(Math.max(0,visited.size-1)/3*100).toFixed(1)+'%';$('needle').style.left=(50+balance*48).toFixed(1)+'%';$('foreNeedle').style.left=(50+longBalance*48).toFixed(1)+'%';
  $('route').textContent=fall?'仮想の落下':current?.kind==='stair'?'階段・自由昇降':current?.level?current.level+'層｜作業床を自由に移動':'地上｜足場の入口';
  $('load').textContent=done?'荷下ろし済み・空荷':loadLabel();$('equipment').textContent='手すり：'+(rail==='full'?'あり':rail==='none'?'全てなし（事故再現）':'一部なし')+'｜ハーネス：'+harnessLabel();
+ $('conditions').textContent='身体：'+healthText()+'｜'+({dry:'乾燥',rain:'雨',snow:'雪',ice:'凍結'})[weather]+(wind==='strong'?'・強風':'')+(lighting==='night'?'・夜間':'')+(floorRisk!=='normal'?'・布板異常':'')+(obstacles?'・障害物':'')+(fallingObjects?'・落下物':'')+(!midrail?'・中桟なし':'')+(!toeboard?'・幅木なし':'');$('moveMode').textContent=crouchNow?'しゃがみ':runNow?'走行（不安全）':leanNow?'身を乗り出す':'通常歩行';
  $('dims').textContent='層高 '+dim().h.toFixed(2)+' m ・階段幅 '+(dim().tread*1000).toFixed(0)+' mm';
  $('state').textContent=fall?(fall.contact?'接触・停止':'落下の再現中'):mag>.67?'危険：バランスが崩れています':nearDrop()&&held?'荷受け場所に到着':current?.kind==='stair'?'階段上':current?.level?current.level+'層の作業床':'地上・昇降口';
  $('state').className=fall||mag>.67?'danger':mag>.38?'warn':'';
@@ -147,7 +183,7 @@ function updateHUD(){
  if(!fall&&rail==='missing'&&current?.i===1)msg='外側手すり欠落。現場では立入を中止し責任者に報告します。';
  if(!fall&&rail==='deck'&&current?.id==='main2'&&player.x<geo.workEnd+dim().bay)msg='作業床端部の手すり欠落。現場では立入を中止します。';
  if(!fall&&held&&current?.kind==='stair'&&loads[load].width>dim().tread+.015&&rail==='full')msg='資材幅が階段幅を超えています。現場では無理に通行せず運搬方法を変更します。';
- if($('msg').textContent!==msg)$('msg').textContent=msg;
+ if(!fall&&(!midrail||!toeboard))msg='中桟・幅木の欠落は危険です。手すりがあっても現場では立入を中止します。';if(!fall&&healthText()!=='通常'&&mag<.67&&!runNow)msg='体調不良の仮想再現。現場では作業を中止し、責任者に報告します。';if(!fall&&runNow)msg='走行は不安全行動です。急停止・急旋回で姿勢が崩れやすくなります。';if(!fall&&dropEvent&&!dropEvent.hit)msg='上層から落下物！ 作業を停止し危険区域から退避・報告。';if($('msg').textContent!==msg)$('msg').textContent=msg;
  let canAct=!fall&&(nearDrop()&&held||visited.has(3)&&player.y<.01&&!held);
  $('interact').classList.toggle('hidden',!canAct);$('interact').disabled=!canAct;$('interact').textContent=held?'荷物を下ろす':'往復体験を終了';
  $('pad').classList.toggle('hidden',!canMove());$('reset').disabled=!!fall;$('stop').disabled=!!fall;$('phone').disabled=!render3||!!fall;$('quest').disabled=!render3||!vrSupport||!!fall
@@ -161,21 +197,34 @@ function travelYaw(){
 }
 function simulate(dt){
  if(!active)return;if(fall){stepFall(dt);return}
+ simClock+=dt;tripCooldown=Math.max(0,tripCooldown-dt);
  if(pressed('tl'))lookYaw-=dt*1.8;if(pressed('tr'))lookYaw+=dt*1.8;
- let f=(pressed('w')?1:0)-(pressed('s')?1:0),side=(pressed('d')?1:0)-(pressed('a')?1:0),cor=(pressed('e')?1:0)-(pressed('q')?1:0),moving=!!(f||side),m=massModel(),p=player.surface,stair=p?.kind==='stair',yaw=travelYaw(),norm=Math.max(1,Math.hypot(f,side));
- if(moving){
-  elapsed+=dt;fatigue=clamp(fatigue+dt*m.scale*.019,0,1);
-  let freeHand=m.m===0||m.g.hands===1,assist=rail==='full'&&freeHand?.72:1,osc=Math.sin(elapsed*3.0)*(.045+.24*m.scale)+Math.sin(elapsed*5.5)*.075*m.scale;
-  let lat=(m.sx/.105+osc+(.50/dim().tread)*(.075*m.scale+.11*fatigue))*assist;
-  let widthPenalty=m.m&&stair?Math.max(0,(loads[load].width-dim().tread)/dim().tread)*.14:0,fore=(m.sz/.115+.32*m.scale*m.obsc*(stair?1:0)+widthPenalty+.12*fatigue+.10*m.scale*Math.sin(elapsed*2.8))*(stair?1.18:1)*assist;
-  balance+=dt*((lat-balance)*1.8+cor*1.50);longBalance+=dt*((fore-longBalance)*1.65-Math.abs(cor)*.10);
-  let speed=.98/(1+m.scale*.58)*(stair?.72:1)*(vrMode==='none'?1:.85)*(Math.max(Math.abs(balance),Math.abs(longBalance))>.75?.62:1);
-  let vx=(Math.cos(yaw)*f-Math.sin(yaw)*side)*speed/norm,vz=(Math.sin(yaw)*f+Math.cos(yaw)*side)*speed/norm;motion={x:vx,z:vz};
-  let actual=moveTry(vx,vz,dt);if(fall||!active)return;if(actual){walkTime+=dt;dist+=Math.hypot(vx,vz)*dt}
- }else {if(movePrev)pauses++;balance+=dt*(cor*.72-balance*2.3);longBalance-=dt*longBalance*2.7;fatigue=Math.max(0,fatigue-dt*.035);motion={x:0,z:0}}
+ let f=(pressed('w')?1:0)-(pressed('s')?1:0),side=(pressed('d')?1:0)-(pressed('a')?1:0),cor=(pressed('e')?1:0)-(pressed('q')?1:0),moving=!!(f||side),m=massModel(),p=player.surface,stair=p?.kind==='stair',yaw=travelYaw(),norm=Math.max(1,Math.hypot(f,side)),eff=healthEffect();
+ crouchNow=pressed('c')||vrCrouch;leanNow=pressed('f');runNow=(pressed('shift')||vrRun)&&!crouchNow&&moving;
+ let deltaYaw=previousYaw===null?0:Math.atan2(Math.sin(yaw-previousYaw),Math.cos(yaw-previousYaw));previousYaw=yaw;
+ let turn=clamp(deltaYaw/Math.max(.01,dt),-4,4),gust=wind==='strong'?(Math.sin(simClock*1.7)*.22+Math.sin(simClock*.51)*.17):0;
+ let sway=clamp(eff.lat,0,.85)*(.70*Math.sin(simClock*2.1)+.30*Math.sin(simClock*4.7)),foreSway=clamp(eff.fore,0,.75)*(.65+.35*Math.sin(simClock*2.6));
+ let speed=.98/(1+m.scale*.58)*(stair?.72:1)*(vrMode==='none'?1:.85)*(crouchNow?.55:runNow?2.15:1)*(Math.max(Math.abs(balance),Math.abs(longBalance))>.75?.62:1);
+ let sideDrift=(sway*.42+gust*.35)*clamp(eff.drift*2+(wind==='strong'?.5:0),0,1);
+ let tx=moving?(Math.cos(yaw)*f-Math.sin(yaw)*side)*speed/norm-Math.sin(yaw)*sideDrift:leanNow?Math.cos(yaw)*.14:0;
+ let tz=moving?(Math.sin(yaw)*f+Math.cos(yaw)*side)*speed/norm+Math.cos(yaw)*sideDrift:leanNow?Math.sin(yaw)*.14:0;
+ let friction=weather==='ice'?.75:wet()?.42:.10,lag=clamp(.08+eff.lag*.55+friction+(runNow?.14:0),.08,1.3),a=1-Math.exp(-dt/lag),oldX=velocity.x,oldZ=velocity.z;
+ velocity.x+=(tx-velocity.x)*a;velocity.z+=(tz-velocity.z)*a;
+ let accelX=(velocity.x-oldX)/Math.max(.01,dt),accelZ=(velocity.z-oldZ)/Math.max(.01,dt);
+ if(moving){elapsed+=dt;fatigue=clamp(fatigue+dt*(m.scale*.019+(runNow?.018:0)),0,1)}else{if(movePrev)pauses++;fatigue=Math.max(0,fatigue-dt*.035)}
+ let assist=rail==='full'&&(m.m===0||m.g.hands===1)?.72:1,osc=Math.sin(simClock*(runNow?5.8:3))*(.045+.24*m.scale+(runNow?.14:0))+Math.sin(simClock*5.5)*.075*m.scale;
+ let lat=(moving?(m.sx/.105+osc+(.50/dim().tread)*(.075*m.scale+.11*fatigue))*assist:0)+sway+gust+(moving?turn*(runNow?.14:.05):0)+clamp((-Math.sin(yaw)*accelX+Math.cos(yaw)*accelZ)*.035,-.27,.27);
+ let widthPenalty=m.m&&stair?Math.max(0,(loads[load].width-dim().tread)/dim().tread)*.14:0;
+ let fore=(moving?(m.sz/.115+.32*m.scale*m.obsc*(stair?1:0)+widthPenalty+.12*fatigue+.10*m.scale*Math.sin(elapsed*2.8))*(stair?1.18:1)*assist:0)+foreSway+(leanNow?.62:0)+(runNow?.15:0)+clamp(-(Math.cos(yaw)*accelX+Math.sin(yaw)*accelZ)*.055,-.35,.42);
+ if(crouchNow){lat*=.75;fore*=.75}
+ balance+=dt*((lat-balance)*1.8+cor*1.50);longBalance+=dt*((fore-longBalance)*1.65-Math.abs(cor)*.10);
+ motion={x:velocity.x,z:velocity.z};let vmax=Math.hypot(velocity.x,velocity.z);if(vmax>.025){let actual=moveTry(velocity.x,velocity.z,dt);if(fall||!active)return;if(actual){walkTime+=dt;dist+=vmax*dt}else{velocity.x*=.5;velocity.z*=.5}}
  movePrev=moving;balance=clamp(balance,-1,1);longBalance=clamp(longBalance,-1,1);let mag=Math.hypot(balance,longBalance*.9);peak=Math.max(peak,Math.min(1,mag));maxHeight=Math.max(maxHeight,player.y);if(player.surface.kind!=='stair')visited.add(player.surface.level);if(player.y>topHeight()-.03)visited.add(3);
- unstable=mag>.92&&moving?unstable+dt:Math.max(0,unstable-dt*2);
+ unstable=mag>.92&&(moving||leanNow||eff.lat>.4)?unstable+dt:Math.max(0,unstable-dt*2);
  if(unstable>.55){beginFall();return}
+ // Illustrative overhead falling item, triggered once in an exposed section of level 1.
+ if(fallingObjects&&!dropEvent&&player.surface.id==='main1'&&player.x<geo.workEnd+dim().bay&&player.x>geo.workEnd){dropEvent={x:player.x+.22,z:player.z,t:0,hit:false};}
+ if(dropEvent&&!dropEvent.hit){dropEvent.t+=dt;if(dropEvent.t>=1.1){dropEvent.hit=true;if(player.surface.level===1&&Math.hypot(player.x-dropEvent.x,player.z-dropEvent.z)<.66){finish('落下物の危険：仮想体験停止','上層作業との調整、立入制限、落下防止措置を確認し、責任者に報告します。実際の衝撃や傷害は再現していません。');return}}}
  updateHUD()
 }
 function beginFall(forceKind=null,vec=null){
@@ -189,7 +238,7 @@ function beginFall(forceKind=null,vec=null){
 }
 function createFall(seed){
  let o=seed.origin;fall={...seed,t:0,visual:{...o},bodyY:o.y+.88,rotation:0,contact:false,contactT:0,toHeight:o.y,fromHeight:o.y,crate:{x:o.x+Math.cos(seed.yaw)*.42,y:o.y+1.08,z:o.z+Math.sin(seed.yaw)*.42,r:0},anchor:{x:o.x,y:o.y+2,z:o.z}};
- keys.clear();vrInput.clear();vrTravel=false;movePrev=false;held=false;if(render3){syncModel();if(fallCargo&&fall.hadLoad){let spec=loads[load];clearGroup(fallCargo);crate(fallCargo,spec.width,spec.height,spec.depth,[0,0,0]);fallCargo.visible=true}}if(vrMode!=='none'){vrPanel.visible=false;vrReticle.visible=false}updateHUD()
+ halt();movePrev=false;held=false;if(render3){syncModel();if(fallCargo&&fall.hadLoad){let spec=loads[load];clearGroup(fallCargo);crate(fallCargo,spec.width,spec.height,spec.depth,[0,0,0]);fallCargo.visible=true}}if(vrMode!=='none'){vrPanel.visible=false;vrReticle.visible=false}updateHUD()
 }
 function stepFall(dt){
  let f=fall,o=f.origin;f.t+=dt;
@@ -211,7 +260,7 @@ function stepFall(dt){
  updateHUD()
 }
 makeRoute();
-function finish(title,desc){resultReason=title;let a=section(title,desc,'昇降体験｜振り返り'),m=el('div',null,'metrics');for(let [value,label] of [[maxHeight.toFixed(1)+' m','最高到達高さ'],[Math.round(peak*100)+'%','最大ふらつき（模式）'],[pauses+' 回','移動中の停止']]){let n=el('div');n.append(el('strong',value),el('span',label));m.append(n)}a.append(m,el('p','高さ・ふらつき・落下の動きは仮想教材上の模式値で、人体の安定性や実際の安全性・傷害を示すものではありません。','warn small'));btn(a,'確認問題へ','階段の昇降や荷物運搬時の危険を振り返る。',()=>{quizAt=score=0;quiz()},true);if(fall)btn(a,'落下を一人称でもう一度再現','同じ落下を自分の視点から確認する。',replayFall);btn(a,'同じ条件を地上から体験',null,()=>start(load));btn(a,'メニューで条件を変更',null,menu);sources(a)}
+function finish(title,desc){halt();resultReason=title;let a=section(title,desc,'昇降体験｜振り返り'),m=el('div',null,'metrics');for(let [value,label] of [[maxHeight.toFixed(1)+' m','最高到達高さ'],[Math.round(peak*100)+'%','最大ふらつき（模式）'],[pauses+' 回','移動中の停止']]){let n=el('div');n.append(el('strong',value),el('span',label));m.append(n)}a.append(m,el('p','高さ・ふらつき・落下の動きは仮想教材上の模式値で、人体の安定性や実際の安全性・傷害を示すものではありません。','warn small'));a.append(el('p','設定：'+healthText()+'／'+weather+'／'+wind+'／'+floorRisk,'small'));if(fall)btn(a,'落下を一人称でもう一度再現','同じ落下を自分の視点から確認する。',replayFall);btn(a,'同じ条件を地上から体験',null,()=>start(load));btn(a,'メニューで条件を変更',null,menu);sources(a)}
 const questions=[
  {q:'荷物を両手で抱えて階段を昇ると、何が起きやすくなりますか？',opts:['足元の確認や手すりの利用がしにくくなり、姿勢が不安定になる','荷物を持つことで姿勢が必ず安定する','足場の構造に違いがあれば危険はなくなる'],correct:0,why:'足元の視認や手すりの利用が難しくなることが危険要因です。'},
  {q:'昇降中に無理な荷物の運搬が必要と分かったら？',opts:['急いで上まで運ぶ','作業を止めて報告し、適切な荷揚げ方法・受渡し方法を検討する','周囲が見えなくても慣れればよい'],correct:1,why:'作業を中止して責任者と方法を検討します。運搬設備や作業計画は現場の条件・資格・法令に応じて選びます。'},
@@ -222,7 +271,7 @@ function quizSummary(){let a=section(score+' / '+questions.length+' 問正解','
 // Real-time rendering uses the existing Blender GLB and additional schematic stair/landing geometry.
 const diagram=$('diagram'),ctx=diagram.getContext('2d');
 function setup3(){
- if(!T)return;try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;renderer.domElement.setAttribute('aria-label','足場と作業床の一人称自由歩行');$('view').prepend(renderer.domElement);scene=new T.Scene();scene.background=new T.Color(0xc2dae7);scene.fog=new T.Fog(0xc2dae7,27,65);camera=new T.PerspectiveCamera(70,1,.045,90);scene.add(camera,new T.HemisphereLight(0xebf6ff,0x6b6458,2.2));let sun=new T.DirectionalLight(0xffedd0,2.1);sun.position.set(-9,15,-8);sun.intensity=2.25;scene.add(sun);if(!matchMedia('(pointer: coarse)').matches){renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-15;sun.shadow.camera.right=15;sun.shadow.camera.top=16;sun.shadow.camera.bottom=-16;sun.shadow.camera.near=.5;sun.shadow.camera.far=42;sun.shadow.bias=-.0003;sun.shadow.normalBias=.018;}buildTower();firstCargo=new T.Group();scene.add(firstCargo);stageCargo=new T.Group();goalCargo=new T.Group();avatar=new T.Group();fallCargo=new T.Group();fallCargo.visible=false;scene.add(stageCargo,goalCargo,avatar,fallCargo);render3=true;diagram.hidden=true;makeVR();makeFeet();resize();syncModel();modelReady=true}catch(e){console.warn('3D unavailable; diagram mode',e);renderer?.domElement?.remove();diagram.hidden=false;render3=false}
+ if(!T)return;try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;renderer.domElement.setAttribute('aria-label','足場と作業床の一人称自由歩行');$('view').prepend(renderer.domElement);scene=new T.Scene();scene.background=new T.Color(0xc2dae7);scene.fog=new T.Fog(0xc2dae7,27,65);camera=new T.PerspectiveCamera(70,1,.045,90);scene.add(camera,new T.HemisphereLight(0xebf6ff,0x6b6458,2.2));skyLight=scene.children.find(o=>o.isHemisphereLight);let sun=sunLight=new T.DirectionalLight(0xffedd0,2.1);sun.position.set(-9,15,-8);sun.intensity=2.25;scene.add(sun);if(!matchMedia('(pointer: coarse)').matches){renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-15;sun.shadow.camera.right=15;sun.shadow.camera.top=16;sun.shadow.camera.bottom=-16;sun.shadow.camera.near=.5;sun.shadow.camera.far=42;sun.shadow.bias=-.0003;sun.shadow.normalBias=.018;}buildTower();firstCargo=new T.Group();scene.add(firstCargo);stageCargo=new T.Group();goalCargo=new T.Group();avatar=new T.Group();fallCargo=new T.Group();fallCargo.visible=false;scene.add(stageCargo,goalCargo,avatar,fallCargo);render3=true;diagram.hidden=true;makeVR();makeFeet();resize();syncModel();modelReady=true}catch(e){console.warn('3D unavailable; diagram mode',e);renderer?.domElement?.remove();diagram.hidden=false;render3=false}
 }
 const mats={};
 function mat(n,c,metal=0,rough=.65){return mats[n]||(mats[n]=new T.MeshStandardMaterial({color:c,metalness:metal,roughness:rough}))}
@@ -277,6 +326,11 @@ function buildTower(){
  const steel=surface('galv',0xe1e6e7,.49,.41,'galv'),dark=surface('joint',0x8f9b9e,.41,.56,'galv'),deck=surface('nonSlip',0xe0e6e5,.30,.47,'tread'),stripe=mat('mark',0xf5c14b,.05,.62),blue=mat('bluePaint',0x3d6e8d,.05,.58),ground=surface('soil',0xd9cbb1,.0,.97,'soil'),wood=surface('woodGrain',0xd1ae80,.02,.91,'wood'),wall=surface('building',0xe1ddd1,.01,.88,'concrete'),concrete=surface('cement',0xbfc0b7,.01,.9,'concrete'),glass=mat('window',0x557a91,.20,.20),shadow=mat('footplate',0x444a47,.1,.83),anchorMat=mat('lifeline',0xb74330,.25,.56);
  // Worksite entrance, continuous temporary hoarding and retracted double mesh gate.
  box(g,50,.18,40,-2,-.13,2,ground);
+ deck.roughness=weather==='ice'?.19:wet()?.30:.47;deck.color.set(weather==='snow'?0xf5f8fa:wet()?0xa7bec8:0xe0e6e5);
+ if(scene){scene.background.set(lighting==='night'?0x17283f:wet()?0x9baeb9:0xc2dae7);scene.fog.color.copy(scene.background);scene.fog.near=weather==='snow'?12:27;scene.fog.far=weather==='snow'?30:65;if(skyLight)skyLight.intensity=lighting==='night'?.55:wet()?1.45:2.2;if(sunLight){sunLight.intensity=lighting==='night'?.48:wet()?1.0:2.25}}
+ if(wet()){let puddle=mat('water',0x6f8790,.35,.14);for(let k=0;k<14;k++){let x=site.x0+.7+(k*3.71)%(site.x1-site.x0-1.4),z=site.z0+.7+(k*2.19)%(site.z1-site.z0-1.4);if(!insideHouse(x,z,0))ball(g,x,-.035,z,.24+(k%4)*.11,.003,.14+(k%3)*.09,puddle)}}
+ if(lighting==='night'){let lamp=mat('nightLamp',0xffe8ad,.1,.4);lamp.emissive.set(0xffbe58);lamp.emissiveIntensity=1.5;for(let x of [left,right,workEnd]){pipe(g,[x,.0,front-.7],[x,3.4,front-.7],.025,dark);box(g,.25,.08,.18,x,3.36,front-.7,lamp)}}
+
  const road=surface('roadplate',0xa4a6a4,.27,.78,'roadplate'),roadDark=mat('roadEdge',0x585b5b,.32,.77),fence=surface('hoarding',0xe4e5dd,.13,.82,'concrete'),fenceRib=mat('fenceRib',0xbdc5c0,.15,.76),gateFrame=mat('gateFrame',0x4d6265,.40,.6),hole=mat('liftingSlot',0x343739,.18,.9);
  for(let p of site.plates){let x=(p.a+p.b)/2,z=(p.z0+p.z1)/2;box(g,p.b-p.a,.025,p.z1-p.z0,x,-.005,z,road);for(let a of [p.a+.13,p.b-.13]){box(g,.10,.001,.053,a,.008,z,hole);box(g,.105,.002,.012,a,.009,z+.028,roadDark)}}
  const postsSite=new Set();
@@ -312,19 +366,24 @@ function buildTower(){
  let posts=new Set();
  function post(x,z){
   let key=x.toFixed(3)+','+z.toFixed(3);if(posts.has(key))return;posts.add(key);
-  box(g,.30,.047,.26,x,.024,z,wood);box(g,.15,.018,.15,x,.060,z,shadow);pipe(g,[x,.067,z],[x,.22,z],.017,dark,10);box(g,.12,.018,.042,x,.13,z,steel);pipe(g,[x,.17,z],[x,top+1.06,z],radius,steel,12);
+  box(g,.30,.047,.26,x,.024,z,wood);box(g,.15,.018,.15,x,.060,z,shadow);pipe(g,[x,.067,z],[x,.22,z],.017,dark,10);box(g,.12,.018,.042,x,.13,z,steel);for(let yy=.083;yy<.16;yy+=.012){let ring=new T.Mesh(new T.TorusGeometry(.019,.0025,4,10),dark);ring.rotation.x=Math.PI/2;ring.position.set(x,yy,z);g.add(ring)}for(let sx of [-1,1])for(let sz of [-1,1])box(g,.014,.009,.014,x+sx*.057,.073,z+sz*.057,dark);pipe(g,[x,.17,z],[x,top+1.06,z],radius,steel,12);
   if(type==='Wedge'){
-   for(let yy=.45;yy<=top+1;yy+=.45){let disk=new T.Mesh(new T.CylinderGeometry(.046,.046,.008,12),dark);disk.position.set(x,yy,z);g.add(disk);for(let a of [-1,1]){box(g,.025,.055,.023,x+a*.040,yy+.015,z,steel);box(g,.018,.027,.035,x,yy+.019,z+a*.043,steel)}}
-  }else for(let yy=h;yy<=top+.03;yy+=h){pipe(g,[x,yy-.08,z],[x,yy+.07,z],radius+.004,dark,12);box(g,.032,.018,.069,x,yy-.09,z,steel);box(g,.048,.05,.045,x,yy+.16,z,blue)}
+   for(let yy=.45;yy<=top+1;yy+=.45){let disk=new T.Mesh(new T.CylinderGeometry(.046,.046,.008,12),dark);disk.position.set(x,yy,z);g.add(disk);for(let a of [-1,1]){box(g,.025,.055,.023,x+a*.040,yy+.015,z,steel);box(g,.018,.027,.035,x,yy+.019,z+a*.043,steel);box(g,.014,.078,.017,x+a*.055,yy+.015,z,dark)}}
+  }else for(let yy=h;yy<=top+.03;yy+=h){pipe(g,[x,yy-.08,z],[x,yy+.07,z],radius+.004,dark,12);box(g,.032,.018,.069,x,yy-.09,z,steel);pipe(g,[x-.038,yy-.075,z],[x+.038,yy-.075,z],.005,dark,8);box(g,.048,.05,.045,x,yy+.16,z,blue)}
  }
  for(let x of xStations){post(x,0);post(x,w)}
  for(let z of zStations){post(outer,z);post(workEnd,z)}
  for(let x of [left,l,r,right])for(let z of [front,0])post(x,z)
- function railSeg(group,a,b,y,lower=true){for(let ht of (lower?[.5,1.0]:[1.0]))pipe(group,[a[0],y+ht,a[1]],[b[0],y+ht,b[1]],.021,steel,10);const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len>.10){let o=box(group,len,.12,.023,(a[0]+b[0])/2,y+.06,(a[1]+b[1])/2,steel);o.rotation.y=-Math.atan2(dz,dx)}}
+ function railSeg(group,a,b,y,lower=true){if(rail==='none')return;for(let ht of (lower&&midrail?[.5,1.0]:[1.0]))pipe(group,[a[0],y+ht,a[1]],[b[0],y+ht,b[1]],.021,steel,10);const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len>.10&&toeboard){let o=box(group,len,.12,.023,(a[0]+b[0])/2,y+.06,(a[1]+b[1])/2,steel);o.rotation.y=-Math.atan2(dz,dx)}}
  function brace(a,b,y0,y1,cross=true){pipe(g,[a[0],y0+.12,a[1]],[b[0],y1-.12,b[1]],.0125,steel,8);if(cross)pipe(g,[b[0],y0+.12,b[1]],[a[0],y1-.12,a[1]],.0125,steel,8);for(let j of [a,b]){ball(g,j[0],y1-.12,j[1],.027,.027,.027,dark)}}
  function deckRect(xa,xb,za,zb,y,orient='x'){
   let span=orient==='x'?zb-za:xb-xa,n=Math.ceil(span/.50);
-  for(let k=0;k<n;k++){let beg=k*.50,end=Math.min(span,(k+1)*.50);if(end-beg<.015)continue;if(orient==='x')plate(g,xa+.005,xb-.005,za+beg+.004,za+end-.004,y,deck,steel,dark);else{
+  for(let k=0;k<n;k++){let beg=k*.50,end=Math.min(span,(k+1)*.50);if(end-beg<.015)continue;
+   if(orient==='x'&&Math.abs(y-2*h)<.01&&Math.abs(xa-workEnd)<.01&&k===0&&za===0&&floorRisk!=='normal'){
+    let a=hazardRect();if(floorRisk==='gap'){plate(g,xa+.005,a.x0,za+.004,za+end-.004,y,deck,steel,dark);plate(g,a.x1,xb-.005,za+.004,za+end-.004,y,deck,steel,dark);continue}
+    plate(g,xa+.005,xb-.005,za+.004,za+end-.004,y+.045,deck,steel,dark);continue
+   }
+   if(orient==='x')plate(g,xa+.005,xb-.005,za+beg+.004,za+end-.004,y,deck,steel,dark);else{
    // Return bays have their boards rotated along the other facade.
    let sub=new T.Group();plate(sub,-zb+.005,-za-.005,(xa+beg)+.004,(xa+end)-.004,y,deck,steel,dark);sub.rotation.y=Math.PI/2;sub.updateMatrix();for(let o of [...sub.children]){o.applyMatrix4(sub.matrix);g.add(o)}
   }}
@@ -357,7 +416,7 @@ function buildTower(){
    let zz=z+sg*(d.tread*.50+.018),a=[st.startX,st.y,zz],b=[st.endX,st.y+h,zz],outerSide=i===1&&sg<0;
    let A=new T.Vector3(...a),B=new T.Vector3(...b),v=B.clone().sub(A),stringer=box(g,v.length(),.10,.036,(a[0]+b[0])/2,(a[1]+b[1])/2-.075,zz,steel);stringer.rotation.z=Math.atan2(v.y,v.x);
    if(rail!=='none'){
-    for(let ht of [.50,1.0]){for(let [t0,t1,grp] of (outerSide?[[0,.10,g],[.10,.90,edgeRailGroup],[.90,1,g]]:[[0,1,g]])){pipe(grp,[a[0]+v.x*t0,a[1]+h*t0+ht,zz],[a[0]+v.x*t1,a[1]+h*t1+ht,zz],.021,steel,10)}}
+    for(let ht of (midrail?[.50,1.0]:[1.0])){for(let [t0,t1,grp] of (outerSide?[[0,.10,g],[.10,.90,edgeRailGroup],[.90,1,g]]:[[0,1,g]])){pipe(grp,[a[0]+v.x*t0,a[1]+h*t0+ht,zz],[a[0]+v.x*t1,a[1]+h*t1+ht,zz],.021,steel,10)}}
     for(let t of [0,.10,.50,.90,1]){if(!outerSide&&[.10,.90].includes(t))continue;let x=a[0]+v.x*t,y=a[1]+h*t,grp=outerSide&&t===.50?edgeRailGroup:g;pipe(grp,[x,y-.09,zz],[x,y+1.01,zz],.022,steel,10);box(grp,.063,.037,.063,x,y+.51,zz,blue)}
    }
   }
@@ -366,22 +425,26 @@ function buildTower(){
  // Dedicated hazard groups are independently toggled by lesson condition.
  // The selected hazard includes rails only; the deck and stair treads remain in place.
  // Each group is split in the mesh pass to preserve visibility without re-rendering.
+ if(obstacles){let a=obstacleRect();for(let n=0;n<3;n++)box(g,a.x1-a.x0,.08,a.z1-a.z0,(a.x0+a.x1)/2,a.y+.04+n*.08,(a.z0+a.z1)/2,wood);box(g,.09,.08,.19,a.x0+.08,a.y+.28,a.z0+.15,dark)}
  let at=dropPoint;box(g,.72,.007,.43,at.x,at.y+.006,at.z,stripe);
  function sign(text1,text2,x,y,z,rot=0){let c=document.createElement('canvas');c.width=256;c.height=128;let q=c.getContext('2d');q.fillStyle='#23564c';q.fillRect(0,0,256,128);q.strokeStyle='#f1e7c8';q.lineWidth=5;q.strokeRect(5,5,246,118);q.fillStyle='white';q.textAlign='center';q.font='bold 31px sans-serif';q.fillText(text1,128,49);q.font='22px sans-serif';q.fillText(text2,128,94);let tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;let m=new T.Mesh(new T.PlaneGeometry(.58,.29),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}));m.position.set(x,y,z);m.rotation.y=rot;g.add(m)}
  // パイロンは足場の周囲を囲い、事故再現時も立入禁止区域を視覚的に示す。
  const coneOrange=mat('trafficCone',0xf06a27,.03,.68),coneWhite=mat('trafficConeBand',0xf4f1dc,.02,.72);
  const conePoints=[[outer-.32,front-.72],[workEnd-.32,front-.72],[left-.34,front-.72],[right+.34,front-.72],[right+.38,w+.55],[right+.38,returnEnd+.46],[workEnd-.30,returnEnd+.46],[outer-.32,returnEnd+.46]];
- for(let [x,z] of conePoints){let c=new T.Mesh(new T.ConeGeometry(.14,.44,12),coneOrange);c.position.set(x,.22,z);g.add(c);let band=new T.Mesh(new T.CylinderGeometry(.115,.125,.055,12),coneWhite);band.position.set(x,.27,z);g.add(band);let top=new T.Mesh(new T.CylinderGeometry(.035,.035,.025,10),coneOrange);top.position.set(x,.46,z);g.add(top)}
+ for(let [x,z] of conePoints){box(g,.34,.035,.34,x,.018,z,mat('coneBase',0x343638,.02,.9));let c=new T.Mesh(new T.ConeGeometry(.14,.44,12),coneOrange);c.position.set(x,.22,z);g.add(c);let band=new T.Mesh(new T.CylinderGeometry(.115,.125,.055,12),coneWhite);band.position.set(x,.27,z);g.add(band);let top=new T.Mesh(new T.CylinderGeometry(.035,.035,.025,10),coneOrange);top.position.set(x,.46,z);g.add(top)}
+ for(let i of [0,1,2,4,6]){let a=conePoints[i],b=conePoints[i+1];if(!b||Math.hypot(a[0]-b[0],a[1]-b[1])>3.1)continue;for(let k=0;k<8;k++){let t=k/8,u=(k+1)/8;pipe(g,[a[0]+(b[0]-a[0])*t,.43,a[1]+(b[1]-a[1])*t],[a[0]+(b[0]-a[0])*u,.43,a[1]+(b[1]-a[1])*u],.018,k%2?dark:stripe,6)}}
  sign('昇降口','階段を使用',r+.22,1.14,z1+.24,Math.PI/2);
  for(let lev=1;lev<=3;lev++)sign(lev+'層','作業床',lev===2?r+.22:l-.22,lev*h+1.34,.10,Math.PI);
  sign('荷受け場所','最上層 '+top.toFixed(2)+'m',at.x,top+1.37,w+.12,Math.PI);
  // Batching keeps standalone draw calls low on phones and Quest.
  batchTower(g);batchTower(edgeRailGroup);batchTower(deckRailGroup);edgeRailGroup.visible=rail!=='missing'&&rail!=='none';deckRailGroup.visible=rail!=='deck'&&rail!=='none';
  for(let o of g.children)if(o.isMesh&&!o.material.isMeshBasicMaterial){o.castShadow=true;o.receiveShadow=true}
- if(renderer?.shadowMap){renderer.shadowMap.needsUpdate=true}
+ if(renderer?.shadowMap){renderer.shadowMap.needsUpdate=true}setupEffects();
 }
+function setupEffects(){if(!scene||!T)return;if(weatherFX){scene.remove(weatherFX);weatherFX.geometry.dispose();weatherFX.material.dispose();weatherFX=null}if(dropMesh){scene.remove(dropMesh);dropMesh.geometry.dispose();dropMesh.material.dispose();dropMesh=null}if(weather==='rain'||weather==='snow'){let pos=new Float32Array(240*3);for(let i=0;i<240;i++){pos[i*3]=(Math.random()-.5)*16;pos[i*3+1]=Math.random()*8;pos[i*3+2]=(Math.random()-.5)*16}let geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));weatherFX=new T.Points(geo,new T.PointsMaterial({color:weather==='snow'?0xffffff:0xacc8dc,size:weather==='snow'?.045:.026,transparent:true,opacity:.75}));weatherFX.frustumCulled=false;scene.add(weatherFX)}if(fallingObjects){dropMesh=new T.Mesh(new T.BoxGeometry(.22,.11,.15),new T.MeshStandardMaterial({color:0x8a6748,roughness:.8}));dropMesh.visible=false;scene.add(dropMesh)}}
+function updateEffects(dt,p){if(weatherFX){weatherFX.position.set(p.x,p.y,p.z);let a=weatherFX.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-dt*(weather==='rain'?6:.75);if(y<0)y+=8;a.setY(i,y)}a.needsUpdate=true}if(dropMesh){dropMesh.visible=!!dropEvent&&!dropEvent.hit;if(dropMesh.visible){dropMesh.position.set(dropEvent.x,dim().h+Math.max(.05,dim().h+1-2.7*dropEvent.t*dropEvent.t),dropEvent.z);dropMesh.rotation.x=dropEvent.t*4}}}
 function clearGroup(g){while(g&&g.children.length){let child=g.children[0];g.remove(child);child.traverse(o=>{if(o.geometry)o.geometry.dispose()})}}
-function crate(g,w,h,d,loc){const board=surface('crate',0xddb68a,0,.88,'wood'),edge=mat('crateEdge',0x6e4526,0,.83),strap=mat('strap',0x323c3e,.1,.6);let [x,y,z]=loc;box(g,w,h,d,x,y,z,board);for(let xx of [-w*.31,w*.31]){box(g,.033,.008,d+.012,x+xx,y+h/2+.005,z,strap);box(g,.033,h+.008,.009,x+xx,y,z+d/2+.005,strap);box(g,.033,h+.008,.009,x+xx,y,z-d/2-.005,strap)}
+function crate(g,w,h,d,loc){const board=surface('crate',0xddb68a,0,.88,'wood'),edge=mat('crateEdge',0x6e4526,0,.83),strap=mat('strap',0x323c3e,.1,.6);let [x,y,z]=loc;if(load==='timber'){for(let a of [-1,0,1])for(let b of [-1,1])box(g,w,.047,d/2-.005,x,y+a*.049,z+b*d/4,board);for(let xx of [-w*.31,w*.31]){box(g,.028,h+.008,d+.009,x+xx,y,z,strap)}return}box(g,w,h,d,x,y,z,board);for(let xx of [-w*.31,w*.31]){box(g,.033,.008,d+.012,x+xx,y+h/2+.005,z,strap);box(g,.033,h+.008,.009,x+xx,y,z+d/2+.005,strap);box(g,.033,h+.008,.009,x+xx,y,z-d/2-.005,strap)}
  for(let yy of [-h*.5,h*.5])box(g,w+.013,.018,d+.012,x,y+yy,z,edge);
  for(let xx of [-w*.48,w*.48])for(let zz of [-d*.49,d*.49])box(g,.027,h,.027,x+xx,y,z+zz,edge)
 }
@@ -408,10 +471,10 @@ function replayFall(){
 let firstFeet=null,vrVeil=null;
 function makeFeet(){
  if(firstFeet){scene.remove(firstFeet);clearGroup(firstFeet)}firstFeet=new T.Group();scene.add(firstFeet);const pants=mat('sleeve',0x356a88,0,.85),boots=mat('boots',0x283238,0,.8);
- for(let s of [-1,1]){let g=new T.Group();g.position.x=s*.085;pipe(g,[0,.15,0],[0,.64,.03],.069,pants,10);box(g,.154,.115,.26,0,.071,-.056,boots);box(g,.158,.026,.27,0,.021,-.056,mat('sole',0x151c20,.05,.93));firstFeet.add(g)}
+ for(let s of [-1,1]){let g=new T.Group();g.position.x=s*.085;pipe(g,[0,.15,0],[0,.64,.03],.069,pants,10);box(g,.154,.115,.26,0,.071,-.056,boots);box(g,.158,.026,.27,0,.021,-.056,mat('sole',0x151c20,.05,.93));box(g,.146,.045,.095,0,.127,-.123,boots);let lace=mat('bootLace',0x6c777a,0,.9);for(let k=0;k<4;k++)pipe(g,[-.047,.137,-.045-k*.025],[.047,.137,-.06-k*.025],.004,lace,5);for(let k=0;k<5;k++)box(g,.14,.007,.018,0,.005,.05-k*.052,boots);firstFeet.add(g)}
 }
 function setBody(p,yaw,bob=0){
- if(!render3)return;avatar.visible=false;firstCargo.visible=!fall&&active;firstCargo.position.set(p.x,p.y+1.60+bob*.4,p.z);firstCargo.rotation.set(longBalance*.09,-yaw-Math.PI/2,-balance*.13,'YXZ');
+ if(!render3)return;avatar.visible=false;firstCargo.visible=!fall&&active;firstCargo.position.set(p.x,p.y+(crouchNow&&vrMode==='none'?1.08:1.60)+bob*.4,p.z);firstCargo.rotation.set(longBalance*.09,-yaw-Math.PI/2,-balance*.13,'YXZ');
  if(firstFeet){firstFeet.visible=active&&!fall;firstFeet.position.set(p.x,p.y,p.z);firstFeet.rotation.y=-yaw-Math.PI/2;for(let [i,g] of firstFeet.children.entries()){let swing=movePrev?Math.sin(walkTime*9+i*Math.PI):0;g.position.z=swing*.06;g.position.y=Math.max(0,swing)*.028}}
 }
 function drawFall3(dt){
@@ -432,11 +495,11 @@ function drawFall3(dt){
 function renderStereo(){stereo.update(camera);let w=innerWidth,h=innerHeight;renderer.setScissorTest(true);renderer.setViewport(0,0,w/2,h);renderer.setScissor(0,0,w/2,h);renderer.render(scene,stereo.cameraL);renderer.setViewport(w/2,0,w/2,h);renderer.setScissor(w/2,0,w/2,h);renderer.render(scene,stereo.cameraR);renderer.setScissorTest(false)}
 function draw3(dt){
  if(!render3)return;if(fall){drawFall3(dt);return}let p=currentPoint();if(vrVeil)vrVeil.visible=false;
- let ux=Math.cos(lookYaw),uz=Math.sin(lookYaw),bob=reduce||!movePrev?0:Math.sin(walkTime*11)*.018;
+ updateEffects(dt,p);let ux=Math.cos(lookYaw),uz=Math.sin(lookYaw),bob=reduce||!movePrev?0:Math.sin(walkTime*(runNow?16:11))*(runNow?.033:.018);
  setBody(p,vrMode==='none'?lookYaw:travelYaw(),bob);
  if(vrMode!=='none'){drawVR(dt,p,ux,uz);return}
- let roll=reduce?0:balance*.16,offset=balance*.055,pi=clamp(lookPitch-longBalance*.17,-1.36,1.26),ey=p.y+1.60+bob;
- camera.position.set(p.x-uz*offset,ey,p.z+ux*offset);camera.up.set(-uz*Math.sin(roll),Math.cos(roll),ux*Math.sin(roll));camera.lookAt(camera.position.x+ux*Math.cos(pi),ey+Math.sin(pi),camera.position.z+uz*Math.cos(pi));renderer.render(scene,camera)
+ let roll=reduce?0:balance*.16,offset=reduce?0:balance*.055,pi=clamp(lookPitch-(reduce?0:longBalance*.17),-1.36,1.26),ey=p.y+(crouchNow?1.08:1.60)+bob;
+ camera.position.set(p.x-uz*offset,ey,p.z+ux*offset);camera.up.set(-uz*Math.sin(roll),Math.cos(roll),ux*Math.sin(roll));camera.lookAt(camera.position.x+ux*Math.cos(pi),ey+Math.sin(pi),camera.position.z+uz*Math.cos(pi));renderer.render(scene,camera);$('visionShade').style.opacity=String(reduce?0:Math.min(.65,healthEffect().vision*.55));
 }
 // Fallback: render the SAME world and camera in a simplified perspective view, never an overhead map.
 let swCache=null;
@@ -444,7 +507,7 @@ function makeSoftwareWorld(){
  let list=[],{front,back,w,l,r,left,right,workEnd,outer,returnEnd,blockMinX,blockMaxX,blockMinZ,blockMaxZ}=geo,top=topHeight(),d=dim();
  const face=(v,c)=>list.push({v,c}),line=(a,b,c,width=.028)=>list.push({v:[a,b],c,width});
  const horizontal=(xa,xb,za,zb,y,c)=>face([[xa,y,za],[xb,y,za],[xb,y,zb],[xa,y,zb]],c);
- const railSeg=(a,b,y)=>{if(rail==='none')return;for(let ht of [.5,1])line([a[0],y+ht,a[1]],[b[0],y+ht,b[1]],'#71848b',.042);face([[a[0],y,a[1]],[b[0],y,b[1]],[b[0],y+.12,b[1]],[a[0],y+.12,a[1]]],'#87989d')};
+ const railSeg=(a,b,y)=>{if(rail==='none')return;for(let ht of (midrail?[.5,1]:[1]))line([a[0],y+ht,a[1]],[b[0],y+ht,b[1]],'#71848b',.042);if(toeboard)face([[a[0],y,a[1]],[b[0],y,b[1]],[b[0],y+.12,b[1]],[a[0],y+.12,a[1]]],'#87989d')};
  horizontal(outer-5,right+5,front-7,returnEnd+5,-.035,'#9b9485');list[list.length-1].ground=true;
  for(let p of site.plates){horizontal(p.a,p.b,p.z0,p.z1,.008,['#737a7b','#7b7e7d','#666c6e'][p.i%3]);let z=(p.z0+p.z1)/2;for(let x of [p.a+.13,p.b-.13])horizontal(x-.05,x+.05,z-.026,z+.026,.011,'#3f4140');line([p.a+.04,.011,p.z0+.04],[p.b-.04,.011,p.z0+.04],'#66605a',.009);line([p.a+.30,.010,p.z0+.30],[p.b-.45,.010,p.z0+.37],'#919390',.008)}
  for(let f of site.fences){let dx=f.bx-f.ax,dz=f.bz-f.az,n=Math.hypot(dx,dz);if(!f.mesh){face([[f.ax,.05,f.az],[f.bx,.05,f.bz],[f.bx,1.98,f.bz],[f.ax,1.98,f.az]],'#d0d3cd');for(let i=.15;i<n;i+=.16){let x=f.ax+dx*i/n,z=f.az+dz*i/n;line([x,.08,z],[x,1.97,z],'#aab4b1',.015)}}else{for(let i=.1;i<n;i+=.12){let x=f.ax+dx*i/n,z=f.az+dz*i/n;line([x,.17,z],[x,1.92,z],'#829497',.008)}for(let y=.25;y<1.93;y+=.14)line([f.ax,y,f.az],[f.bx,y,f.bz],'#829497',.008);line([f.ax,.17,f.az],[f.bx,1.94,f.bz],'#53696c',.032)}
@@ -458,7 +521,7 @@ function makeSoftwareWorld(){
  let solid=[[[blockMinX,0,blockMinZ],[blockMaxX,0,blockMinZ],[blockMaxX,top+1.7,blockMinZ],[blockMinX,top+1.7,blockMinZ]],[[blockMinX,0,blockMinZ],[blockMinX,0,blockMaxZ],[blockMinX,top+1.7,blockMaxZ],[blockMinX,top+1.7,blockMinZ]]];for(let a of solid)face(a,'#c3c1b6');
  for(let x=blockMinX+.7;x<blockMaxX-.5;x+=1.8)for(let y=.8;y<top+1;y+=1.92){face([[x-.48,y-.48,blockMinZ-.02],[x+.48,y-.48,blockMinZ-.02],[x+.48,y+.48,blockMinZ-.02],[x-.48,y+.48,blockMinZ-.02]],'#627e8f');line([x,y-.48,blockMinZ-.024],[x,y+.48,blockMinZ-.024],'#a3b5b9',.025)}
  for(let lev=1;lev<=3;lev++){let y=lev*d.h,xa=lev===2?r:left,xb=lev===2?right:l;
-  for(let j=0;j<xs.length-1;j++){let a=xs[j],b=xs[j+1];for(let zz=0;zz<w-.015;zz+=.5){let end=Math.min(w,zz+.5);horizontal(a+.005,b-.005,zz+.008,end-.008,y,(j%2?'#a0afb2':'#aab7b8'));for(let x=a+.12;x<b-.05;x+=.15)line([x,y+.002,zz+.055],[x,y+.002,end-.055],'#72878b',.005)}
+  for(let j=0;j<xs.length-1;j++){let a=xs[j],b=xs[j+1];for(let zz=0;zz<w-.015;zz+=.5){let end=Math.min(w,zz+.5);if(floorRisk==='gap'&&lev===2&&Math.abs(a-workEnd)<.01&&zz===0){let h=hazardRect();horizontal(a+.005,h.x0,zz+.008,end-.008,y,'#a0afb2');horizontal(h.x1,b-.005,zz+.008,end-.008,y,'#a0afb2');continue}horizontal(a+.005,b-.005,zz+.008,end-.008,y+(floorRisk==='loose'&&lev===2&&Math.abs(a-workEnd)<.01&&zz===0?.045:0),wet()?'#829ca8':(j%2?'#a0afb2':'#aab7b8'));for(let x=a+.12;x<b-.05;x+=.15)line([x,y+.002,zz+.055],[x,y+.002,end-.055],'#72878b',.005)}
    let access=a>=xa-.009&&b<=xb+.009,hazard=lev===2&&a>=workEnd-.009&&b<=workEnd+d.bay+.009;if(!access&&!(hazard&&rail==='deck'))railSeg([a,0],[b,0],y);if(a>=workEnd)railSeg([a,w],[b,w],y);
    if(type==='Frame'&&b-a>1.2&&!(rail==='deck'&&lev===3&&a>=workEnd-.009&&b<=workEnd+d.bay+.009)){line([a,y-d.h+.12,0],[b,y-.12,0],'#60757c',.026);line([b,y-d.h+.12,0],[a,y-.12,0],'#60757c',.026)}}
   for(let z=w;z<returnEnd-.02;z+=d.bay){let end=Math.min(z+d.bay,returnEnd);horizontal(outer,workEnd,z,end,y,'#a6b4b7');railSeg([outer,z],[outer,end],y);railSeg([workEnd,z],[workEnd,end],y);line([outer,.03,z],[outer,top+1,z],'#829398',d.post);line([workEnd,.03,z],[workEnd,top+1,z],'#829398',d.post)}
@@ -466,15 +529,16 @@ function makeSoftwareWorld(){
   horizontal(xa,xb,front,0,y,'#a7b5b9');railSeg([xa,front],[xb,front],y);railSeg([lev===2?right:left,front],[lev===2?right:left,0],y)
  }
  for(let st of stairs){let run=st.length/d.steps;for(let j=0;j<d.steps;j++){let x=st.startX+(st.endX-st.startX)*(j+.5)/d.steps,y=st.y+st.rise*(j+1)/d.steps;horizontal(x-run*.47,x+run*.47,st.z-d.tread*.5,st.z+d.tread*.5,y,'#b8c5c7');line([x+st.sign*run*.44,y+.006,st.z-d.tread*.49],[x+st.sign*run*.44,y+.006,st.z+d.tread*.49],'#dce1d9',.01)}
-  for(let sg of [-1,1]){let zz=st.z+sg*(d.tread*.5+.018);line([st.startX,st.y-.09,zz],[st.endX,st.y+hyp(st),zz],'#62757c',.062);for(let ht of [.5,1]){if(st.i===1&&sg<0&&rail==='missing'){for(let [a,b] of [[0,.10],[.90,1]])line([st.startX+(st.endX-st.startX)*a,st.y+st.rise*a+ht,zz],[st.startX+(st.endX-st.startX)*b,st.y+st.rise*b+ht,zz],'#819398',.042)}else line([st.startX,st.y+ht,zz],[st.endX,st.y+st.rise+ht,zz],'#819398',.042)}for(let t of [0,.5,1])if(!(st.i===1&&sg<0&&rail==='missing'&&t===.5)){let x=st.startX+(st.endX-st.startX)*t,y=st.y+st.rise*t;line([x,y,zz],[x,y+1,zz],'#819398',.044)}}
+  for(let sg of [-1,1]){let zz=st.z+sg*(d.tread*.5+.018);line([st.startX,st.y-.09,zz],[st.endX,st.y+hyp(st),zz],'#62757c',.062);for(let ht of (rail==='none'?[]:midrail?[.5,1]:[1])){if(st.i===1&&sg<0&&rail==='missing'){for(let [a,b] of [[0,.10],[.90,1]])line([st.startX+(st.endX-st.startX)*a,st.y+st.rise*a+ht,zz],[st.startX+(st.endX-st.startX)*b,st.y+st.rise*b+ht,zz],'#819398',.042)}else line([st.startX,st.y+ht,zz],[st.endX,st.y+st.rise+ht,zz],'#819398',.042)}for(let t of (rail==='none'?[]:[0,.5,1]))if(!(st.i===1&&sg<0&&rail==='missing'&&t===.5)){let x=st.startX+(st.endX-st.startX)*t,y=st.y+st.rise*t;line([x,y,zz],[x,y+1,zz],'#819398',.044)}}
  }
+ if(obstacles){let a=obstacleRect();horizontal(a.x0,a.x1,a.z0,a.z1,a.y+.24,'#aa8457');face([[a.x0,a.y,a.z0],[a.x1,a.y,a.z0],[a.x1,a.y+.24,a.z0],[a.x0,a.y+.24,a.z0]],'#765737')}
  horizontal(dropPoint.x-.36,dropPoint.x+.36,dropPoint.z-.22,dropPoint.z+.22,dropPoint.y+.002,'#d9b04c');swCache=list
 }
 function hyp(st){return st.rise-.09}
 function draw2(){
  if(render3||!ctx)return;if(!swCache)makeSoftwareWorld();let dpr=Math.min(devicePixelRatio,1.5);ctx.setTransform(dpr,0,0,dpr,0,0);let W=diagram.width/dpr,H=diagram.height/dpr;
- let bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#94b8d1');bg.addColorStop(.55,'#dce6e8');bg.addColorStop(1,'#a29a8a');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
- let p=fall?fall.visual:player,yaw=fall?fall.yaw:lookYaw,pitch=fall&&!reduce?Math.max(-1.2,lookPitch-fall.rotation*.47):lookPitch,eye={x:p.x,y:fall?fall.bodyY+.64*(1-Math.min(1,fall.rotation/1.48))+.09:p.y+1.60,z:p.z},f=H*.5/Math.tan(Math.PI*35/180),cx=W/2,cy=H/2,ux=Math.cos(yaw),uz=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+ let bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,lighting==='night'?'#142438':wet()?'#80939e':'#94b8d1');bg.addColorStop(.55,lighting==='night'?'#36465d':wet()?'#aebdc5':'#dce6e8');bg.addColorStop(1,'#a29a8a');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ let p=fall?fall.visual:player,yaw=fall?fall.yaw:lookYaw,pitch=fall&&!reduce?Math.max(-1.2,lookPitch-fall.rotation*.47):lookPitch,eye={x:p.x,y:fall?fall.bodyY+.64*(1-Math.min(1,fall.rotation/1.48))+.09:p.y+(crouchNow?1.08:1.60),z:p.z},f=H*.5/Math.tan(Math.PI*35/180),cx=W/2,cy=H/2,ux=Math.cos(yaw),uz=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
  function cam(v){let x=v[0]-eye.x,y=v[1]-eye.y,z=v[2]-eye.z,a=x*ux+z*uz;return [-x*uz+z*ux,y*cp-a*sp,a*cp+y*sp]}
  const near=.065,queue=[];
  function clip(vs){let out=[];for(let i=0;i<vs.length;i++){let a=vs[i],b=vs[(i+1)%vs.length],aa=a[2]>near,bb=b[2]>near;if(aa)out.push(a);if(aa!==bb){let t=(near-a[2])/(b[2]-a[2]);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,near])}}return out}
@@ -484,20 +548,20 @@ function draw2(){
  if(held&&!fall){let gp=grips[grip],spc=loads[load],xx=cx+gp.x*f*.9,yy=cy+(1.6-gp.y)*f*.90,ww=Math.min(W*.80,spc.width*f/.70),hh=Math.min(H*.58,spc.height*f/.70);ctx.fillStyle='#9b7750';ctx.fillRect(xx-ww/2,yy-hh/2,ww,hh);ctx.strokeStyle='#634a38';ctx.lineWidth=3;ctx.strokeRect(xx-ww/2,yy-hh/2,ww,hh);for(let sx of [-.32,.32]){ctx.fillStyle='#303a3c';ctx.fillRect(xx+ww*sx-2,yy-hh/2,5,hh)}}
  if(fall&&fall.hadLoad){let v=cam([fall.crate.x,fall.crate.y,fall.crate.z]);if(v[2]>near){let x=cx+v[0]*f/v[2],y=cy-v[1]*f/v[2],ww=clamp(.30*f/v[2],5,W*.5);ctx.save();ctx.translate(x,y);ctx.rotate(fall.crate.r);ctx.fillStyle='#9b7750';ctx.fillRect(-ww*.5,-ww*.35,ww,ww*.7);ctx.restore()}}
 }
-function onKey(e,on){let raw=e.key.toLowerCase(),map={arrowup:'w',arrowdown:'s',arrowleft:'tl',arrowright:'tr'},k=map[raw]||raw;if(!active||fall)return;if(raw===' '){if(on){keys.clear();vrTravel=false}e.preventDefault();return}if(!['w','s','a','d','q','e','tl','tr'].includes(k))return;e.preventDefault();if(on)keys.add(k);else keys.delete(k)}
-window.addEventListener('keydown',e=>onKey(e,true));window.addEventListener('keyup',e=>onKey(e,false));window.addEventListener('blur',()=>{keys.clear()});document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();vrTravel=false}});
+function onKey(e,on){let raw=e.key.toLowerCase(),map={arrowup:'w',arrowdown:'s',arrowleft:'tl',arrowright:'tr'},k=map[raw]||raw;if(!active||fall)return;if(raw===' '){if(on){halt()}e.preventDefault();return}if(!['w','s','a','d','q','e','tl','tr','shift','c','f'].includes(k))return;e.preventDefault();if(on)keys.add(k);else keys.delete(k)}
+window.addEventListener('keydown',e=>onKey(e,true));window.addEventListener('keyup',e=>onKey(e,false));window.addEventListener('blur',halt);document.addEventListener('visibilitychange',()=>{if(document.hidden)halt()});
 for(let b of document.querySelectorAll('#pad button')){let k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(k);b.classList.add('on')});for(let event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>{keys.delete(k);b.classList.remove('on')})}
 let lookDrag=null;const backdrop=$('view');
 backdrop.addEventListener('pointerdown',e=>{if(!active||fall||vrMode!=='none'||e.target.tagName!=='CANVAS')return;lookDrag={id:e.pointerId,x:e.clientX,y:e.clientY};e.target.setPointerCapture?.(e.pointerId);e.preventDefault()});
-backdrop.addEventListener('pointermove',e=>{if(!lookDrag||lookDrag.id!==e.pointerId)return;let dx=e.clientX-lookDrag.x,dy=e.clientY-lookDrag.y;lookDrag.x=e.clientX;lookDrag.y=e.clientY;lookYaw+=dx*.0045;lookPitch=clamp(lookPitch-dy*.0042,-1.40,1.32)});
+backdrop.addEventListener('pointermove',e=>{if(!active||fall||!lookDrag||lookDrag.id!==e.pointerId)return;let dx=e.clientX-lookDrag.x,dy=e.clientY-lookDrag.y;lookDrag.x=e.clientX;lookDrag.y=e.clientY;lookYaw+=dx*.0045;lookPitch=clamp(lookPitch-dy*.0042,-1.40,1.32)});
 for(let event of ['pointerup','pointercancel','lostpointercapture'])backdrop.addEventListener(event,()=>{lookDrag=null});
 $('menu').onclick=menu;$('back').onclick=goBack;$('interact').onclick=handleInteract;$('stop').onclick=()=>{if(fall)return;finish('運搬を中止・報告','危険に気づいて運搬を中止する判断は、実作業でも重要です。責任者へ状況を報告し、安全な方法を検討しましょう。')};
-$('reset').onclick=()=>{if(!fall)start(load)};$('phone').onclick=phone;$('quest').onclick=quest;$('vrclose').onclick=exitVR;$('vrcenter').onclick=()=>{sensorZero=null;vrTravel=false};$('vrstop').onclick=()=>{vrTravel=false;keys.clear()};
+$('reset').onclick=()=>{if(!fall)start(load)};$('phone').onclick=phone;$('quest').onclick=quest;$('vrclose').onclick=exitVR;$('vrcenter').onclick=()=>{sensorZero=null;vrTravel=false};$('vrstop').onclick=halt;$('vrrun').onclick=()=>{vrRun=!vrRun;$('vrrun').textContent=vrRun?'走行中':'走行切替'};
 // Immersive WebXR and phone stereoscopic mode. Both suppress artificial camera roll.
 let vrMode='none',xrSession=null,rig=null,stereo=null,vrPanel=null,vrTexture=null,vrCanvas=null,vrCtx=null,vrTargets=[],vrReticle=null,vrTravel=false,vrNudge=0,vrNudgeDir=0,vrDwell=0,vrHover='',vrLatch='',sensor=null,sensorZero=null,vrInput=new Set(),lastTrigger=false,lastCancel=false,vrSupport=false,lastPanel='',vrTouch=false,screenAngle=0;
 const vrActions=[
- ['action',0,0,'荷下ろし・終了'],['travel',1,0,'前進 / 停止'],['report',2,0,'中止・報告'],
- ['left',0,1,'左補正'],['right',1,1,'右補正'],['exit',2,1,'VR終了']
+ ['action',0,0,'荷下ろし・終了'],['travel',1,0,'前進 / 停止'],['report',2,0,'中止・報告'],['run',3,0,'走行切替'],
+ ['left',0,1,'左補正'],['right',1,1,'右補正'],['exit',2,1,'VR終了'],['crouch',3,1,'しゃがみ切替']
 ];
 function makeVR(){
  rig=new T.Group();scene.add(rig);scene.remove(camera);rig.add(camera);stereo=new T.StereoCamera();stereo.aspect=.5;
@@ -510,24 +574,25 @@ function makeVR(){
 }
 function vrUI(){
  let state=currentPoint(),value=Math.round(Math.abs(balance)*100),status=nearDrop()&&held?'荷受け場所':Math.abs(balance)>.67?'ふらつき注意':state.stair?'階段を昇降中':state.level?state.level+'層の作業床':'地上・自由移動';
- let token=[Math.floor(state.y*10),value,held,vrMode,vrTravel,vrHover,Math.floor(vrDwell*5),status].join('|');if(token===lastPanel)return;lastPanel=token;
+ let token=[Math.floor(state.y*10),value,held,vrMode,vrTravel,vrRun,vrCrouch,vrHover,Math.floor(vrDwell*5),status].join('|');if(token===lastPanel)return;lastPanel=token;
  let c=vrCtx;c.clearRect(0,0,768,384);c.fillStyle='rgba(12,37,48,.94)';c.fillRect(0,0,768,384);c.strokeStyle='#d3e5e8';c.lineWidth=4;c.strokeRect(2,2,764,380);c.fillStyle='#fbd284';c.font='bold 30px sans-serif';c.textAlign='left';c.fillText('高さ '+state.y.toFixed(2)+' / '+topHeight().toFixed(2)+' m',26,42);c.fillStyle='#f2f8fa';c.font='24px sans-serif';c.fillText(status,26,78);c.fillStyle='#8fbdd0';c.font='19px sans-serif';c.fillText(done?'荷下ろし済み・空荷':held?loads[load].name+' '+weight+' kg':'空荷',26,110);c.fillText('左右バランス（模式）',455,42);
  const gx=455,gy=58,gw=270;for(let [start,end,col] of [[0,.17,'#bf5a4e'],[.17,.34,'#b38b47'],[.34,.66,'#508e76'],[.66,.83,'#b38b47'],[.83,1,'#bf5a4e']]){c.fillStyle=col;c.fillRect(gx+gw*start,gy,gw*(end-start),18)}c.fillStyle='white';c.fillRect(gx+gw*(.5+balance*.48)-3,gy-3,6,24);
- const labels={action:nearDrop()&&held?'荷下ろし':visited.has(3)&&state.y<.01&&!held?'往復終了':'荷受け場所へ',travel:vrTravel?'停止':'前進',report:'中止・報告',left:'左補正',right:'右補正',exit:'VR終了'};
- for(let [id,col,row] of vrActions){let x=24+col*244,y=133+row*102,w=232,h=88,selected=vrHover===id;c.fillStyle=selected?'#a56d2b':'#275063';c.fillRect(x,y,w,h);c.strokeStyle=selected?'#ffe1a0':'#7294a6';c.lineWidth=3;c.strokeRect(x,y,w,h);c.fillStyle='#ffffff';c.font='bold 25px sans-serif';c.textAlign='center';c.fillText(labels[id],x+w/2,y+51);if(selected){c.fillStyle='#ffcb67';c.fillRect(x+2,y+h-8,(w-4)*Math.min(1,vrDwell/1.05),6)}}
+ const labels={action:nearDrop()&&held?'荷下ろし':visited.has(3)&&state.y<.01&&!held?'往復終了':'荷受け場所へ',travel:vrTravel?'停止':'前進',report:'中止・報告',left:'左補正',right:'右補正',exit:'VR終了',run:vrRun?'走行中':'走行切替',crouch:vrCrouch?'しゃがみ中':'しゃがむ'};
+ for(let [id,col,row] of vrActions){let x=18+col*184,y=133+row*102,w=174,h=88,selected=vrHover===id;c.fillStyle=selected?'#a56d2b':'#275063';c.fillRect(x,y,w,h);c.strokeStyle=selected?'#ffe1a0':'#7294a6';c.lineWidth=3;c.strokeRect(x,y,w,h);c.fillStyle='#ffffff';c.font='bold 20px sans-serif';c.textAlign='center';c.fillText(labels[id],x+w/2,y+51);if(selected){c.fillStyle='#ffcb67';c.fillRect(x+2,y+h-8,(w-4)*Math.min(1,vrDwell/1.05),6)}}
  c.font='19px sans-serif';c.textAlign='center';c.fillStyle='#d6e9ee';c.fillText(vrMode==='quest'?'左スティック移動／右スティック旋回／トリガー操作':'見る方向に移動・ボタンを約1秒見つめると選択',384,366);vrTexture.needsUpdate=true
 }
 function panelHit(){
  let eye=new T.Vector3(),dir=new T.Vector3();camera.getWorldPosition(eye);camera.getWorldDirection(dir);
  if(vrMode==='quest'&&renderer.xr.isPresenting){let xrCam=renderer.xr.getCamera();xrCam.getWorldPosition(eye);xrCam.getWorldDirection(dir)}
- let ray=new T.Raycaster(eye,dir),hits=ray.intersectObject(vrPanel,false);if(!hits.length||!hits[0].uv)return '';let u=hits[0].uv.x*768,v=(1-hits[0].uv.y)*384;for(let [id,col,row] of vrActions){let x=24+col*244,y=133+row*102;if(u>=x&&u<=x+232&&v>=y&&v<=y+88)return id}return ''
+ let ray=new T.Raycaster(eye,dir),hits=ray.intersectObject(vrPanel,false);if(!hits.length||!hits[0].uv)return '';let u=hits[0].uv.x*768,v=(1-hits[0].uv.y)*384;for(let [id,col,row] of vrActions){let x=18+col*184,y=133+row*102;if(u>=x&&u<=x+174&&v>=y&&v<=y+88)return id}return ''
 }
 function vrAction(id){
  if(!active||fall)return;
  if(id==='action'){handleInteract();return}
  if(id==='report'){vrTravel=false;finish('運搬を中止・報告','危険に気づいて仮想運搬を中止しました。現場では作業を停止し、責任者に報告して運搬方法を再検討します。');return}
  if(id==='exit'){exitVR();return}
- if(id==='travel'){vrTravel=canMove()&&!vrTravel;return}
+ if(id==='travel'){vrTravel=canMove()&&!vrTravel;if(!vrTravel)velocity={x:0,z:0};return}
+  if(id==='run'){vrRun=!vrRun;vrCrouch=false;return}if(id==='crouch'){vrCrouch=!vrCrouch;vrRun=false;return}
  if(id==='left'||id==='right'){vrNudge=.65;vrNudgeDir=id==='left'?-1:1}
 }
 function updateVRInput(dt){
@@ -536,7 +601,7 @@ function updateVRInput(dt){
   if(xrSession.visibilityState&&xrSession.visibilityState!=='visible')return;
   let trig=false,cancel=false,turn=0;
   for(let source of xrSession.inputSources||[]){let gp=source.gamepad;if(!gp)continue;let axes=gp.axes||[],off=axes.length>=4?2:0,xx=axes[off]||0,yy=axes[off+1]||0;
-   if(source.handedness==='right'){turn=xx;if(yy<-.55)vrInput.add('q');if(yy>.55)vrInput.add('e')}
+   if(source.handedness==='right'){if(gp.buttons?.[3]?.pressed)vrInput.add('shift');turn=xx;if(yy<-.55)vrInput.add('q');if(yy>.55)vrInput.add('e')}
    else {if(yy<-.28)vrInput.add('w');else if(yy>.28)vrInput.add('s');if(xx<-.30)vrInput.add('a');else if(xx>.30)vrInput.add('d')}
    trig=trig||!!gp.buttons?.[0]?.pressed;cancel=cancel||!!gp.buttons?.[1]?.pressed
   }
@@ -544,14 +609,14 @@ function updateVRInput(dt){
   if(trig&&!lastTrigger){if(vrHover)vrAction(vrHover);else if(nearDrop()&&held||visited.has(3)&&player.y<.01&&!held)handleInteract();else vrTravel=!vrTravel}
   if(cancel&&!lastCancel){vrTravel=false;keys.clear()};lastTrigger=trig;lastCancel=cancel;
  }
- if(vrMode==='phone')for(let gp of (navigator.getGamepads?.()||[])){if(!gp)continue;const x=gp.axes[0]||0,y=gp.axes[1]||0;if(y<-.3)vrInput.add('w');else if(y>.3)vrInput.add('s');if(x<-.3)vrInput.add('a');else if(x>.3)vrInput.add('d');let push=!!gp.buttons?.[0]?.pressed;if(push&&!lastTrigger){if(nearDrop()&&held)handleInteract();else vrTravel=!vrTravel}lastTrigger=push}
+ if(vrMode==='phone')for(let gp of (navigator.getGamepads?.()||[])){if(!gp)continue;const x=gp.axes[0]||0,y=gp.axes[1]||0;if(y<-.3)vrInput.add('w');else if(y>.3)vrInput.add('s');if(x<-.3)vrInput.add('a');else if(x>.3)vrInput.add('d');if(gp.buttons?.[3]?.pressed||gp.buttons?.[10]?.pressed)vrInput.add('shift');let push=!!gp.buttons?.[0]?.pressed;if(push&&!lastTrigger){if(nearDrop()&&held)handleInteract();else vrTravel=!vrTravel}lastTrigger=push}
  if(vrTravel&&canMove()&&!vrInput.has('s'))vrInput.add('w');if(vrNudge>0){vrNudge=Math.max(0,vrNudge-dt);vrInput.add(vrNudgeDir<0?'q':'e')}
 }
 function gaze(dt){
  if(vrMode==='none'||!active||fall)return;let id=panelHit();if(id!==vrHover){vrHover=id;vrDwell=0;vrLatch=''}else if(id&&vrLatch!==id){vrDwell+=dt;if(vrDwell>=1.05){vrLatch=id;vrAction(id)}}vrUI()
 }
 function enterVRMode(mode){
- if(fall)return;vrMode=mode;vrTravel=false;vrNudge=0;vrHover=vrLatch='';vrDwell=0;lastTrigger=lastCancel=false;keys.clear();view='first';vrPanel.visible=true;vrReticle.visible=true;document.documentElement.classList.toggle('phoneVR',mode==='phone');$('mode').textContent=mode==='quest'?'Meta Quest VR':'スマホVR・左右分割';lastPanel='';resize();vrUI()
+ if(fall)return;vrMode=mode;vrRun=vrCrouch=false;vrTravel=false;vrNudge=0;vrHover=vrLatch='';vrDwell=0;lastTrigger=lastCancel=false;keys.clear();view='first';vrPanel.visible=true;vrReticle.visible=true;document.documentElement.classList.toggle('phoneVR',mode==='phone');$('mode').textContent=mode==='quest'?'Meta Quest VR':'スマホVR・左右分割';lastPanel='';resize();vrUI()
 }
 async function quest(){
  if(!render3||!navigator.xr)return;try{
@@ -567,18 +632,19 @@ async function phone(){
  setTimeout(()=>{if(vrMode==='phone'&&!sensor){exitVR();$('mode').textContent='スマホVR：姿勢センサー未取得（通常表示）';$('msg').textContent='横向きにしてセンサーを許可できる端末で実行してください。'}},4000)
 }
 function resetVR(){
- vrMode='none';vrInput.clear();vrTravel=false;vrNudge=0;vrHover=vrLatch='';keys.clear();window.removeEventListener('deviceorientation',orientationEvent);document.documentElement.classList.remove('phoneVR');if(!render3)return;$('mode').textContent='一人称3D・自由歩行';rig.position.set(0,0,0);rig.quaternion.identity();camera.position.set(0,0,0);camera.quaternion.identity();camera.up.set(0,1,0);vrPanel.visible=false;vrReticle.visible=false;if(vrVeil)vrVeil.visible=false;renderer.setScissorTest(false);resize()
+ vrMode='none';vrRun=vrCrouch=false;vrInput.clear();vrTravel=false;vrNudge=0;vrHover=vrLatch='';keys.clear();window.removeEventListener('deviceorientation',orientationEvent);document.documentElement.classList.remove('phoneVR');if(!render3)return;$('mode').textContent='一人称3D・自由歩行';rig.position.set(0,0,0);rig.quaternion.identity();camera.position.set(0,0,0);camera.quaternion.identity();camera.up.set(0,1,0);vrPanel.visible=false;vrReticle.visible=false;if(vrVeil)vrVeil.visible=false;renderer.setScissorTest(false);resize()
 }
 function exitVR(){
  let mode=vrMode;if(mode==='quest'&&xrSession){let s=xrSession;vrTravel=false;s.end().catch(()=>{xrSession=null;resetVR()});return}
  resetVR();if(mode==='phone'){try{screen.orientation?.unlock?.()}catch{}if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{})}
 }
 function drawVR(dt,p,ux,uz){
- rig.position.set(p.x,p.y,p.z);rig.rotation.set(0,-lookYaw-Math.PI/2,0);avatar.visible=false;
+ $('visionShade').style.opacity='0';
+ rig.position.set(p.x,p.y-(crouchNow?.40:0),p.z);rig.rotation.set(0,-lookYaw-Math.PI/2,0);avatar.visible=false;
  if(vrMode==='quest'){camera.position.set(0,0,0);camera.quaternion.identity();camera.up.set(0,1,0);renderer.render(scene,camera);gaze(dt);return}
  camera.position.set(0,1.60,0);if(sensor){let q=rawSensor();if(!sensorZero)sensorZero=q.clone().invert();camera.quaternion.copy(sensorZero).multiply(q)}else camera.quaternion.identity();
  camera.updateMatrixWorld(true);scene.updateMatrixWorld(true);gaze(dt);if(vrMode==='phone')renderStereo()
 }
-function frame(t){let dt=clamp((t-last)/1000,0,.05);last=t;updateVRInput(dt);simulate(dt);if(render3)draw3(dt);else{draw2();requestAnimationFrame(frame)}}
+function frame(t){let dt=clamp((t-last)/1000,0,.05);last=t;updateVRInput(dt);simulate(dt);if(render3)draw3(dt);else{$('visionShade').style.opacity=String(reduce?0:Math.min(.65,healthEffect().vision*.55));draw2();requestAnimationFrame(frame)}}
 setup3();resize();window.addEventListener('resize',resize);start('empty');if(render3)renderer.setAnimationLoop(frame);else requestAnimationFrame(frame)
 })();

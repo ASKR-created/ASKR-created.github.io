@@ -10,3 +10,8 @@
 - 音声はユーザー操作後に有効になります。3Dデータを3分割して読み込みます。
 
 Three.js MIT License（index.html 内）。素材はオリジナル。
+
+## 足場危険体験 Ver.8
+- [公開版](https://askr-created.github.io/steel-crossing/scaffold/)
+- [仕様書・検証記録](scaffold/README.md)
+- 枠組／くさび、走行、身体状態と危険環境の組み合わせ、PC・スマホ・VR。確認問題は保留。
