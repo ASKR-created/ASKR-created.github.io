@@ -68,14 +68,14 @@ function intro(){
    const img=document.createElement('img');img.src='../polytech-bunjo-walk/bonus/SteelCrossing_Tour.jpg?v=41';img.alt='鉄骨と作業床の仮想モデル全景';img.style.cssText='width:100%;max-height:240px;object-fit:contain;border-radius:4px;margin-bottom:8px';a.append(img);
    choose(a,'危険予知・確認問題へ','高所の危険箇所と立入中止・報告の判断。',()=>startQuiz('3D体験なし・確認問題'),'primaryChoice');
    choose(a,'もう一度3D表示を試す',null,()=>location.reload());
-   choose(a,'分譲地に戻る',null,returnLots);addSource(a);return;
+   choose(a,'足場の危険体験','枠組足場・くさび緊結式足場の点検と危険予知。',()=>location.assign('scaffold/'));choose(a,'分譲地に戻る',null,returnLots);addSource(a);return;
  }
  const a=trainingCard('職業訓練用｜高所作業','危険体験を選択','目的：高所の危険要因を発見し、危険箇所へ入らず、適切な安全措置や報告を判断できるようになる。');
  choose(a,'危険予知（KYT）','無防護の梁・開口と手すり付き通路を見比べ、進む前に判断する。',()=>beginTraining('observe'),'primaryChoice');
  choose(a,'安全通路の確認','保護された通路を確認しながら東側の作業床へ移動する。',()=>beginTraining('safe'));
  choose(a,'墜落の仮想体験（任意）','高所から踏み外した場合の視点・落下を体験する。中止可能。',fallConsent,'dangerChoice');
  choose(a,'自由見学・全景','昼夜の切替、地点移動、全景表示。徒歩では危険箇所で停止する。',()=>beginTraining('free'));
- choose(a,'分譲地に戻る',null,returnLots);
+ choose(a,'足場の危険体験','枠組足場・くさび緊結式足場の点検と危険予知。',()=>location.assign('scaffold/'));choose(a,'分譲地に戻る',null,returnLots);
  const note=elem('p','実作業や法定の安全衛生教育に代わるものではありません。高所表現が苦手な方は墜落体験を選ばず、指導員の説明を受けてください。');note.className='smallnote';a.append(note);addSource(a);
 }
 function fallConsent(){
