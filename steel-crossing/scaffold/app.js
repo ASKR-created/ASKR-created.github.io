@@ -23,8 +23,9 @@ function menu(){
 function chooseCase(){
  let a=section(types[type].label,'確認する危険要因を選択します。');
  let img=el('img',null,'thumb');img.src=types[type].image;img.alt=types[type].label+'の全景';a.append(img);
- button(a,'資材運搬・昇降体験','荷物を実際に抱え、バランスを取りながら地上から最上層まで移動する仮想体験。',()=>location.assign('carry.html?type='+type),true);
- let vrLink=el('a','別タブで運搬体験を開く（スマホ・スマホVR・Meta Quest）');vrLink.href='carry.html?type='+type;vrLink.target='_blank';vrLink.rel='noopener noreferrer';vrLink.style.cssText='display:block;font-size:12px;color:#b6e1f8;margin:6px 0 14px';a.append(vrLink);
+ button(a,'階段・往復昇降体験（基本）','地上から階段で最上層に上り、荷下ろし後は地上まで下ります。任意の転落・墜落再現あり。',()=>location.assign('carry.html?type='+type),true);
+ let vrLink=el('a','別タブで階段昇降体験を開く（スマホ・スマホVR・Meta Quest）');vrLink.href='carry.html?type='+type;vrLink.target='_blank';vrLink.rel='noopener noreferrer';vrLink.style.cssText='display:block;font-size:12px;color:#b6e1f8;margin:6px 0 14px';a.append(vrLink);
+ a.append(el('p','以下は危険箇所の比較に特化した短縮体験（最上層から開始）です。','warning'));
  for(let k of Object.keys(cases)){button(a,cases[k].title,cases[k].description,()=>{hazard=k;chooseMode()},false)}
  button(a,'足場の種類を選び直す',null,menu);source(a);
 }
