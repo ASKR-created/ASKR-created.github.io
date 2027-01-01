@@ -57,12 +57,12 @@ function menu(){
 }
 function choose(){menu()}
 // Continuous, meter-scale world. Every floor and landing uses the same bounds as the render mesh.
-let geo={},surfaces=[],stairs=[],player={},visited=new Set(),dropPoint=null,lookYaw=Math.PI,lookPitch=-.16,fallSeed=null,walkTime=0,turnLatch=false,motion={x:0,z:0};
+let geo={},site={},surfaces=[],stairs=[],player={},visited=new Set(),dropPoint=null,lookYaw=Math.PI,lookPitch=-.16,fallSeed=null,walkTime=0,turnLatch=false,motion={x:0,z:0};
 const bodyRadius=.105;
 function makeRoute(){
  const d=dim(),l=1.00,r=l+d.bay,z1=-d.width*.25,z2=-d.width*.75,land=.72,left=l-land,right=r+land,workEnd=left-4*d.bay,returnEnd=d.width+3*d.bay,front=-d.width,back=0,w=d.width;
  geo={l,r,z1,z2,land,left,right,workEnd,returnEnd,front,back,w,outer:workEnd-w,blockMinX:workEnd+.16,blockMaxX:right+.45,blockMinZ:w+.18,blockMaxZ:returnEnd+.75};
- surfaces=[];stairs=[];
+ site=siteLayout();surfaces=[];stairs=[];
  const rect=(id,x0,x1,z0,z1,y,level,kind)=>{let s={id,x0,x1,z0,z1,y,level,kind};surfaces.push(s);return s};
  rect('ground',workEnd-w-3.5,right+4.5,front-5,returnEnd+3,0,0,'ground');
  for(let lev=1;lev<=3;lev++){
@@ -73,11 +73,27 @@ function makeRoute(){
   let st=rect('stair'+i,l,r,z-d.tread/2,z+d.tread/2,i*d.h,i,'stair');Object.assign(st,{i,startX,endX,z,rise:d.h,sign:Math.sign(endX-startX),length:d.bay});stairs.push(st)}
  dropPoint={x:workEnd+.65,y:topHeight(),z:w*.55}; 
 }
+// A single site plan is used for geometry, walking collisions and the low-power renderer.
+function siteLayout(){
+ const x0=geo.outer-2.65,x1=geo.right+2.65,z0=geo.front-4.25,z1=geo.returnEnd+2.1,gate=geo.z1,g0=gate-1.55,g1=gate+1.55;
+ const fences=[],plates=[];
+ function split(ax,az,bx,bz,mesh=false){let n=Math.ceil(Math.hypot(bx-ax,bz-az)/2.0);for(let i=0;i<n;i++)fences.push({ax:ax+(bx-ax)*i/n,az:az+(bz-az)*i/n,bx:ax+(bx-ax)*(i+1)/n,bz:az+(bz-az)*(i+1)/n,mesh})}
+ split(x0,z0,x1,z0);split(x0,z1,x1,z1);split(x0,z0,x0,z1);
+ split(x1,z0,x1,g0-1.65);split(x1,g0-1.65,x1,g0,true);split(x1,g1,x1,g1+1.65,true);split(x1,g1+1.65,x1,z1);
+ // 3 x 1.5 m road-plate modules, laid from gate towards the work area, with visible joints.
+ let end=x1+1.7;
+ for(let ix=0;ix<Math.ceil((end-geo.workEnd+1.25)/3);ix++)for(let iz=0;iz<3;iz++){let b=end-ix*3,a=b-2.975,z=gate-2.25+iz*1.5;plates.push({a,b,z0:z,z1:z+1.475,i:ix*3+iz})}
+ return {x0,x1,z0,z1,gate,g0,g1,fences,plates};
+}
+function siteBlocked(x,z,r){
+ for(let f of site.fences){let dx=f.bx-f.ax,dz=f.bz-f.az,t=clamp(((x-f.ax)*dx+(z-f.az)*dz)/(dx*dx+dz*dz),0,1);if(Math.hypot(x-f.ax-t*dx,z-f.az-t*dz)<r+.065)return true}
+ return false
+}
 function surfaceHeight(s,x){return s.kind==='stair'?s.y+clamp((x-s.startX)/(s.endX-s.startX),0,1)*s.rise:s.y}
 function contains(s,x,z,pad=0){return x>=s.x0-pad&&x<=s.x1+pad&&z>=s.z0-pad&&z<=s.z1+pad}
 function insideHouse(x,z,r=bodyRadius){return x>geo.blockMinX-r&&x<geo.blockMaxX+r&&z>geo.blockMinZ-r&&z<geo.blockMaxZ+r}
 function support(x,z,y,prior,probe=false){
- let matches=[];for(let s of surfaces){if(!contains(s,x,z,.001))continue;if(s.kind==='ground'&&insideHouse(x,z,probe?0:bodyRadius))continue;let sy=surfaceHeight(s,x),dh=sy-y;if(dh>.27||dh<-.27)continue;
+ let matches=[];for(let s of surfaces){if(!contains(s,x,z,.001))continue;if(s.kind==='ground'&&(insideHouse(x,z,probe?0:bodyRadius)||siteBlocked(x,z,probe?0:bodyRadius)))continue;let sy=surfaceHeight(s,x),dh=sy-y;if(dh>.27||dh<-.27)continue;
   if(s.kind==='stair'&&s!==prior&&!probe){let end=Math.min(Math.abs(x-s.startX),Math.abs(x-s.endX));if(end>.24&&prior?.kind!=='stair')continue}
   matches.push({s,y:sy})}
  // The stair wins over the ground near its entrance; elevated floors win at their own height.
@@ -106,7 +122,7 @@ function moveTry(vx,vz,dt){
  player.x=xx;player.z=zz;player.y=hit.y;player.surface=hit.s;return true
 }
 function start(k){
- load=k;active=true;held=k!=='empty';reached=false;done=false;phase='up';fall=null;fallSeed=null;maxHeight=0;dist=balance=longBalance=fatigue=peak=unstable=pauses=elapsed=walkTime=0;movePrev=false;resultReason='';keys.clear();view='first';lookYaw=Math.PI;lookPitch=-.16;player={x:geo.r+geo.land+1.1,y:0,z:geo.z1,surface:surfaces[0]};visited=new Set([0]);motion={x:0,z:0};$('modal').hidden=true;
+ load=k;active=true;held=k!=='empty';reached=false;done=false;phase='up';fall=null;fallSeed=null;maxHeight=0;dist=balance=longBalance=fatigue=peak=unstable=pauses=elapsed=walkTime=0;movePrev=false;resultReason='';keys.clear();view='first';lookYaw=Math.PI;lookPitch=-.16;player={x:site.x1+1.15,y:0,z:geo.z1,surface:surfaces[0]};visited=new Set([0]);motion={x:0,z:0};$('modal').hidden=true;
  ['hud','actions','pad','msg'].forEach(id=>$(id).classList.remove('hidden'));$('kind').textContent=types[type];$('mode').textContent=render3?'一人称3D・自由歩行':'一人称簡易表示（WebGL非対応）';$('phone').disabled=!render3;$('quest').disabled=!render3||!vrSupport;$('fallShade').style.opacity=0;syncModel();updateHUD()
 }
 function canMove(){return active&&!fall}
@@ -226,7 +242,7 @@ function batchTower(group){
 }
 function texture(kind){
  const cn=document.createElement('canvas');cn.width=kind==='tread'?512:256;cn.height=kind==='tread'?128:256;let c=cn.getContext('2d'),W=cn.width,H=cn.height,seed=551;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
- const bases={wood:'#aa8053',concrete:'#b8bab4',tread:'#aeb9bb',galv:'#b5bec0',soil:'#9c927e'};c.fillStyle=bases[kind]||bases.galv;c.fillRect(0,0,W,H);
+ const bases={wood:'#aa8053',concrete:'#b8bab4',tread:'#aeb9bb',galv:'#b5bec0',soil:'#9c927e',roadplate:'#747779'};c.fillStyle=bases[kind]||bases.galv;c.fillRect(0,0,W,H);
  if(kind==='galv'||kind==='tread'){
   // Original zinc spangle texture, modelled from the mottled highlights seen in site photos.
   for(let i=0;i<360;i++){let x=rand()*W,y=rand()*H,r=3+rand()*16,v=135+rand()*75;c.fillStyle='rgba('+v+','+(v+6)+','+(v+8)+',.36)';c.beginPath();for(let j=0;j<6;j++){let a=j*Math.PI/3,rr=r*(.55+rand()*.55);j?c.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr):c.moveTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}c.closePath();c.fill()}
@@ -235,6 +251,12 @@ function texture(kind){
  if(kind==='tread'){for(let y=12;y<H-6;y+=17)for(let x=11;x<W-8;x+=17){let xx=x+(Math.floor(y/17)%2)*4;c.fillStyle='#dce4e2';c.beginPath();c.ellipse(xx,y,3.8,3.8,0,0,Math.PI*2);c.fill();c.fillStyle='#747f7e';c.beginPath();c.ellipse(xx,y,3.0,3.0,0,0,Math.PI*2);c.fill();c.globalCompositeOperation='destination-out';c.beginPath();c.ellipse(xx,y,2.15,2.15,0,0,Math.PI*2);c.fill();c.globalCompositeOperation='source-over'}c.fillStyle='#d3d9d6';c.fillRect(0,0,W,4);c.fillRect(0,H-4,W,4)}
  if(kind==='wood')for(let i=0;i<20;i++){let y=rand()*H;c.fillStyle='#76533a65';c.fillRect(0,y,W,.8)}
  if(kind==='concrete'){for(let i=0;i<70;i++){let x=rand()*W,y=rand()*H;c.fillStyle='#797e7540';c.fillRect(x,y,1+rand()*3,1+rand()*8)}}
+ if(kind==='roadplate'){
+  // Scuffed, mottled steel with worn edges and traces of oxidisation.
+  for(let i=0;i<150;i++){let x=rand()*W,y=rand()*H,len=3+rand()*57;c.strokeStyle=rand()>.58?'#b4b9b452':'#35373944';c.lineWidth=.35+rand()*.8;c.beginPath();c.moveTo(x,y);c.lineTo(x+len,y+(rand()-.5)*9);c.stroke()}
+  for(let i=0;i<190;i++){let t=rand(),a=rand()*W,b=rand()*H;if(t<.25)a=rand()*12;else if(t<.5)a=W-rand()*12;else if(t<.75)b=rand()*12;else b=H-rand()*12;c.fillStyle=rand()>.5?'#956c4a50':'#4b3b3250';c.fillRect(a,b,1+rand()*7,1+rand()*3)}
+  c.fillStyle='#4a4a4560';c.fillRect(0,0,W,2);c.fillRect(0,H-2,W,2);c.fillRect(0,0,2,H);c.fillRect(W-2,0,2,H)
+ }
  if(kind==='soil')for(let i=0;i<550;i++){let x=rand()*W,y=rand()*H;c.fillStyle=rand()>.6?'#ded5bc80':'#625d5140';c.fillRect(x,y,1+rand()*4,1+rand()*3)}
  let t=new T.CanvasTexture(cn);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t
 }
@@ -251,9 +273,29 @@ function buildTower(){
  towerGroup=new T.Group();const g=new T.Group();edgeRailGroup=new T.Group();deckRailGroup=new T.Group();towerGroup.add(g,edgeRailGroup,deckRailGroup);scene.add(towerGroup);
  const d=dim(),h=d.h,bay=d.bay,w=d.width,{l,r,z1,z2,land,left,right,front,workEnd,returnEnd,outer,blockMinX,blockMaxX,blockMinZ,blockMaxZ}=geo,top=topHeight(),radius=d.post/2;
  const steel=surface('galv',0xe1e6e7,.49,.41,'galv'),dark=surface('joint',0x8f9b9e,.41,.56,'galv'),deck=surface('nonSlip',0xe0e6e5,.30,.47,'tread'),stripe=mat('mark',0xf5c14b,.05,.62),blue=mat('bluePaint',0x3d6e8d,.05,.58),ground=surface('soil',0xd9cbb1,.0,.97,'soil'),wood=surface('woodGrain',0xd1ae80,.02,.91,'wood'),wall=surface('building',0xe1ddd1,.01,.88,'concrete'),concrete=surface('cement',0xbfc0b7,.01,.9,'concrete'),glass=mat('window',0x557a91,.20,.20),shadow=mat('footplate',0x444a47,.1,.83),anchorMat=mat('lifeline',0xb74330,.25,.56);
- // Modelled construction site: concrete apron, dirt, fence, bundled spare steel on pallets.
- box(g,50,.18,40,-2,-.13,2,ground);box(g,right-workEnd+2.1,.06,8.5,(workEnd+right)/2,-.025,-2.0,concrete);
- for(let i=0;i<9;i++){let x=workEnd-3+i*2.15;box(g,2.1,1.9,.04,x,.95,-6.10,mat('fence',0xa6b1ad,.1,.78));pipe(g,[x-1.05,0,-6.13],[x-1.05,2,-6.13],.027,dark)}
+ // Worksite entrance, continuous temporary hoarding and retracted double mesh gate.
+ box(g,50,.18,40,-2,-.13,2,ground);
+ const road=surface('roadplate',0xa4a6a4,.27,.78,'roadplate'),roadDark=mat('roadEdge',0x585b5b,.32,.77),fence=surface('hoarding',0xe4e5dd,.13,.82,'concrete'),fenceRib=mat('fenceRib',0xbdc5c0,.15,.76),gateFrame=mat('gateFrame',0x4d6265,.40,.6),hole=mat('liftingSlot',0x343739,.18,.9);
+ for(let p of site.plates){let x=(p.a+p.b)/2,z=(p.z0+p.z1)/2;box(g,p.b-p.a,.025,p.z1-p.z0,x,-.005,z,road);for(let a of [p.a+.13,p.b-.13]){box(g,.10,.001,.053,a,.008,z,hole);box(g,.105,.002,.012,a,.009,z+.028,roadDark)}}
+ const postsSite=new Set();
+ for(let f of site.fences){
+  let dx=f.bx-f.ax,dz=f.bz-f.az,n=Math.hypot(dx,dz),x=(f.ax+f.bx)/2,z=(f.az+f.bz)/2,alongX=Math.abs(dx)>Math.abs(dz),h=2.0;
+  for(let [px,pz] of [[f.ax,f.az],[f.bx,f.bz]]){let key=px.toFixed(3)+','+pz.toFixed(3);if(postsSite.has(key))continue;postsSite.add(key);box(g,.17,.09,.17,px,.04,pz,shadow);box(g,.075,2.13,.075,px,1.065,pz,gateFrame);box(g,.086,.035,.086,px,2.137,pz,dark)}
+  if(!f.mesh){
+   box(g,alongX?n-.027:.055,1.94,alongX?.055:n-.027,x,1.01,z,fence);
+   for(let i=.12;i<n-.06;i+=.16){let px=f.ax+dx*i/n,pz=f.az+dz*i/n;box(g,alongX?.025:.068,1.9,alongX?.068:.025,px,1.02,pz,fenceRib)}
+   for(let y of [.16,1.95])box(g,alongX?n:.083,.06,alongX?.083:n,x,y,z,dark)
+  }else{
+   for(let y of [.15,1.04,1.94])pipe(g,[f.ax,y,f.az],[f.bx,y,f.bz],.025,gateFrame,6);
+   for(let i=.085;i<n-.025;i+=.10){let px=f.ax+dx*i/n,pz=f.az+dz*i/n;pipe(g,[px,.17,pz],[px,1.92,pz],.006,steel,4)}
+   for(let y=.25;y<1.91;y+=.12)pipe(g,[f.ax,y,f.az],[f.bx,y,f.bz],.006,steel,4);
+   pipe(g,[f.ax,.16,f.az],[f.bx,1.94,f.bz],.016,gateFrame,6);box(g,.12,.08,.18,f.ax,.07,f.az,gateFrame);box(g,.12,.08,.18,f.bx,.07,f.bz,gateFrame)
+  }
+ }
+ // Japanese entrance sign, original canvas lettering (no photo texture required).
+ const signMat=mat('siteSign',0xffffff,0,.85);
+ if(!signMat.map){let c=document.createElement('canvas');c.width=512;c.height=256;let t=c.getContext('2d');t.fillStyle='#efefe8';t.fillRect(0,0,512,256);t.fillStyle='#176c49';t.fillRect(0,0,512,57);t.fillStyle='#ffffff';t.font='bold 39px sans-serif';t.textAlign='center';t.fillText('安全第一',256,43);t.fillStyle='#b82d25';t.font='bold 37px sans-serif';t.fillText('工事関係者以外',256,124);t.font='bold 68px sans-serif';t.fillText('立入禁止',256,205);let tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;signMat.map=tx;signMat.side=T.DoubleSide;signMat.needsUpdate=true}
+ for(let side of [-1,1]){let sign=new T.Mesh(new T.PlaneGeometry(.95,.475),signMat);sign.rotation.y=Math.PI/2;sign.position.set(site.x1+.055,1.52,side<0?site.g0-.78:site.g1+.78);g.add(sign)}
  for(let k=0;k<4;k++){let xx=right+1.7+k*.33;box(g,.18,.09,.68,xx,.045,-3.6,wood);for(let i=0;i<3;i++)pipe(g,[xx,.13+i*.075,-4.05],[xx,.13+i*.075,-2.50],.024,steel)}
  for(let i=0;i<3;i++){let x=workEnd-1.7-i*.39;box(g,.34,.10,1.15,x,.07,-2.85,wood);box(g,.27,.10,1.00,x,.17,-2.85,dark)}
  // RC exterior with realistic wall seams, reveals, window mullions and slab edges.
@@ -395,7 +437,12 @@ function makeSoftwareWorld(){
  const face=(v,c)=>list.push({v,c}),line=(a,b,c,width=.028)=>list.push({v:[a,b],c,width});
  const horizontal=(xa,xb,za,zb,y,c)=>face([[xa,y,za],[xb,y,za],[xb,y,zb],[xa,y,zb]],c);
  const railSeg=(a,b,y)=>{for(let ht of [.5,1])line([a[0],y+ht,a[1]],[b[0],y+ht,b[1]],'#71848b',.042);face([[a[0],y,a[1]],[b[0],y,b[1]],[b[0],y+.12,b[1]],[a[0],y+.12,a[1]]],'#87989d')};
- horizontal(outer-5,right+5,front-7,returnEnd+5,-.035,'#9b9485');
+ horizontal(outer-5,right+5,front-7,returnEnd+5,-.035,'#9b9485');list[list.length-1].ground=true;
+ for(let p of site.plates){horizontal(p.a,p.b,p.z0,p.z1,.008,['#737a7b','#7b7e7d','#666c6e'][p.i%3]);let z=(p.z0+p.z1)/2;for(let x of [p.a+.13,p.b-.13])horizontal(x-.05,x+.05,z-.026,z+.026,.011,'#3f4140');line([p.a+.04,.011,p.z0+.04],[p.b-.04,.011,p.z0+.04],'#66605a',.009);line([p.a+.30,.010,p.z0+.30],[p.b-.45,.010,p.z0+.37],'#919390',.008)}
+ for(let f of site.fences){let dx=f.bx-f.ax,dz=f.bz-f.az,n=Math.hypot(dx,dz);if(!f.mesh){face([[f.ax,.05,f.az],[f.bx,.05,f.bz],[f.bx,1.98,f.bz],[f.ax,1.98,f.az]],'#d0d3cd');for(let i=.15;i<n;i+=.16){let x=f.ax+dx*i/n,z=f.az+dz*i/n;line([x,.08,z],[x,1.97,z],'#aab4b1',.015)}}else{for(let i=.1;i<n;i+=.12){let x=f.ax+dx*i/n,z=f.az+dz*i/n;line([x,.17,z],[x,1.92,z],'#829497',.008)}for(let y=.25;y<1.93;y+=.14)line([f.ax,y,f.az],[f.bx,y,f.bz],'#829497',.008);line([f.ax,.17,f.az],[f.bx,1.94,f.bz],'#53696c',.032)}
+  for(let y of [.15,1.95])line([f.ax,y,f.az],[f.bx,y,f.bz],'#637579',.052);for(let [x,z] of [[f.ax,f.az],[f.bx,f.bz]])line([x,0,z],[x,2.14,z],'#53696c',.075)
+ }
+ for(let z of [site.g0-.78,site.g1+.78]){let x=site.x1+.06;face([[x,1.28,z-.475],[x,1.28,z+.475],[x,1.755,z+.475],[x,1.755,z-.475]],'#efefe8');face([[x+.002,1.65,z-.475],[x+.002,1.65,z+.475],[x+.002,1.755,z+.475],[x+.002,1.755,z-.475]],'#176c49');for(let y of [1.43,1.52])line([x+.004,y,z-.33],[x+.004,y,z+.33],'#a3302c',.025)}
  let xs=[outer,workEnd,workEnd+d.bay,workEnd+2*d.bay,workEnd+3*d.bay,left,l,r,right];
  for(let x of xs)for(let z of [0,w,front]){if(z===front&&x<left)continue;line([x,.03,z],[x,top+1.05,z],'#829398',d.post);if(type==='Wedge')for(let y=.45;y<top+1;y+=.45)line([x-.043,y,z],[x+.043,y,z],'#4d6268',.065)}
  let solid=[[[blockMinX,0,blockMinZ],[blockMaxX,0,blockMinZ],[blockMaxX,top+1.7,blockMinZ],[blockMinX,top+1.7,blockMinZ]],[[blockMinX,0,blockMinZ],[blockMinX,0,blockMaxZ],[blockMinX,top+1.7,blockMaxZ],[blockMinX,top+1.7,blockMinZ]]];for(let a of solid)face(a,'#c3c1b6');
@@ -422,7 +469,7 @@ function draw2(){
  const near=.065,queue=[];
  function clip(vs){let out=[];for(let i=0;i<vs.length;i++){let a=vs[i],b=vs[(i+1)%vs.length],aa=a[2]>near,bb=b[2]>near;if(aa)out.push(a);if(aa!==bb){let t=(near-a[2])/(b[2]-a[2]);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,near])}}return out}
  for(let q of swCache){let v=q.v.map(cam),isLine=v.length===2;if(isLine){if(v[0][2]<near&&v[1][2]<near)continue;if(v[0][2]<near||v[1][2]<near){let i=v[0][2]<near?0:1,j=1-i,t=(near-v[i][2])/(v[j][2]-v[i][2]);v[i]=[v[i][0]+(v[j][0]-v[i][0])*t,v[i][1]+(v[j][1]-v[i][1])*t,near]}}else {v=clip(v);if(v.length<3)continue}let depth=v.reduce((a,b)=>a+b[2],0)/v.length;if(depth>40)continue;queue.push({q,v,depth,isLine})}
- queue.sort((a,b)=>b.depth-a.depth);for(let {q,v,depth,isLine} of queue){ctx.beginPath();for(let i=0;i<v.length;i++){let s=v[i],x=cx+s[0]*f/s[2],y=cy-s[1]*f/s[2];i?ctx.lineTo(x,y):ctx.moveTo(x,y)}if(isLine){ctx.strokeStyle=q.c;ctx.lineWidth=clamp(q.width*f/Math.max(near,depth),.65,32);ctx.lineCap='round';ctx.stroke()}else{ctx.fillStyle=q.c;ctx.closePath();ctx.fill()}}
+ queue.sort((a,b)=>(b.q.ground?1:0)-(a.q.ground?1:0)||b.depth-a.depth);for(let {q,v,depth,isLine} of queue){ctx.beginPath();for(let i=0;i<v.length;i++){let s=v[i],x=cx+s[0]*f/s[2],y=cy-s[1]*f/s[2];i?ctx.lineTo(x,y):ctx.moveTo(x,y)}if(isLine){ctx.strokeStyle=q.c;ctx.lineWidth=clamp(q.width*f/Math.max(near,depth),.65,32);ctx.lineCap='round';ctx.stroke()}else{ctx.fillStyle=q.c;ctx.closePath();ctx.fill()}}
  // Visible first-person load stays low/close or shifts toward the selected hand.
  if(held&&!fall){let gp=grips[grip],spc=loads[load],xx=cx+gp.x*f*.9,yy=cy+(1.6-gp.y)*f*.90,ww=Math.min(W*.80,spc.width*f/.70),hh=Math.min(H*.58,spc.height*f/.70);ctx.fillStyle='#9b7750';ctx.fillRect(xx-ww/2,yy-hh/2,ww,hh);ctx.strokeStyle='#634a38';ctx.lineWidth=3;ctx.strokeRect(xx-ww/2,yy-hh/2,ww,hh);for(let sx of [-.32,.32]){ctx.fillStyle='#303a3c';ctx.fillRect(xx+ww*sx-2,yy-hh/2,5,hh)}}
  if(fall&&fall.hadLoad){let v=cam([fall.crate.x,fall.crate.y,fall.crate.z]);if(v[2]>near){let x=cx+v[0]*f/v[2],y=cy-v[1]*f/v[2],ww=clamp(.30*f/v[2],5,W*.5);ctx.save();ctx.translate(x,y);ctx.rotate(fall.crate.r);ctx.fillStyle='#9b7750';ctx.fillRect(-ww*.5,-ww*.35,ww,ww*.7);ctx.restore()}}
