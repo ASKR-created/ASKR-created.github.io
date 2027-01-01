@@ -3,6 +3,7 @@
 const coll=JSON.parse($('#collision').textContent),surfaces=coll.surfaces,barriers=coll.barriers;
 const clamp=THREE.MathUtils.clamp,keys=new Set();
 let renderer,scene,camera,model,ambient,moon,worklight,filllight,body,boots=[],floor='A',mode='walk',active=false,locked=false,drag=null,joy={x:0,y:0},joyID=null,low=false,night=true;
+let displayUnavailable='';
 let training='menu',quizIndex=0,quizScore=0,quizContext='',completedSafe=false,routeSeen=false;
 let px=-9.1,py=0,foot=162,yaw=0,pitch=-.08,grounded=true,vertical=0,fallOrigin=162,driftX=0,driftY=0,walking=false,stepPhase=0,currentSurface='deck',fallTime=0,fallingVisual=false,elapsed=0;
 const eye=1.63, radius=.115, gravity=9.81, terminal=54, speed=1.42;
@@ -62,6 +63,13 @@ function addSource(a){
 function returnLots(){if(window.parent!==window){window.parent.postMessage({type:'steel-return-lots'},location.origin)}else{location.assign('../polytech-bunjo-walk/#map')}}
 function intro(){
  training='menu';impactState=null;grounded=true;vertical=0;$('#dark').style.opacity=0;$('#fallhint').hidden=true;
+ if(displayUnavailable){
+   const a=trainingCard('職業訓練用｜高所作業','確認問題モード',displayUnavailable+' 3D体験は利用できませんが、仮想現場の画像と確認問題で学習できます。');
+   const img=document.createElement('img');img.src='../polytech-bunjo-walk/bonus/SteelCrossing_Tour.jpg?v=41';img.alt='鉄骨と作業床の仮想モデル全景';img.style.cssText='width:100%;max-height:240px;object-fit:contain;border-radius:4px;margin-bottom:8px';a.append(img);
+   choose(a,'危険予知・確認問題へ','高所の危険箇所と立入中止・報告の判断。',()=>startQuiz('3D体験なし・確認問題'),'primaryChoice');
+   choose(a,'もう一度3D表示を試す',null,()=>location.reload());
+   choose(a,'分譲地に戻る',null,returnLots);addSource(a);return;
+ }
  const a=trainingCard('職業訓練用｜高所作業','危険体験を選択','目的：高所の危険要因を発見し、危険箇所へ入らず、適切な安全措置や報告を判断できるようになる。');
  choose(a,'危険予知（KYT）','無防護の梁・開口と手すり付き通路を見比べ、進む前に判断する。',()=>beginTraining('observe'),'primaryChoice');
  choose(a,'安全通路の確認','保護された通路を確認しながら東側の作業床へ移動する。',()=>beginTraining('safe'));
@@ -292,13 +300,13 @@ function addBody(){body=new THREE.Group();let shoeMat=new THREE.MeshStandardMate
  for(let i=0;i<2;i++){let g=new THREE.Group();g.position.x=(i-.5)*.205;let shoe=new THREE.Mesh(new THREE.BoxGeometry(.16,.11,.27),shoeMat);shoe.position.set(0,.075,-.015);g.add(shoe);let toe=new THREE.Mesh(new THREE.SphereGeometry(.08,12,6),shoeMat);toe.scale.set(1,.7,1.2);toe.position.set(0,.075,-.14);g.add(toe);let sole=new THREE.Mesh(new THREE.BoxGeometry(.164,.028,.29),soleMat);sole.position.set(0,.025,-.03);g.add(sole);for(let k=0;k<3;k++){let lace=new THREE.Mesh(new THREE.BoxGeometry(.082,.013,.014),soleMat);lace.position.set(0,.135,-.035+k*.032);g.add(lace)}let leg=new THREE.Mesh(new THREE.CylinderGeometry(.057,.069,.17,14),pantMat);leg.position.set(0,.19,.065);g.add(leg);body.add(g);boots.push(g)}
  scene.add(body);}
 function init(){
- try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});}catch(e){showCard('3D表示に対応していません','WebGL対応ブラウザで開いてください。',null);return;}
+ try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});}catch(e){displayUnavailable='この端末では3D表示（WebGL）を開始できませんでした。3D体験にはWebGL対応のブラウザとグラフィック機能が必要です。';intro();return;}
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;$('#viewport').prepend(renderer.domElement);
  scene=new THREE.Scene();scene.background=new THREE.Color(0x1b2a42);scene.fog=new THREE.Fog(0x1b2a42,95,350);camera=new THREE.PerspectiveCamera(74,1,.02,900);
  ambient=new THREE.HemisphereLight(0x91b3e7,0x3d4a5c,1.1);scene.add(ambient);moon=new THREE.DirectionalLight(0xb0c9ee,1.05);moon.position.set(-45,210,20);moon.target.position.set(0,roof,0);scene.add(moon.target);moon.castShadow=true;moon.shadow.mapSize.set(1536,1536);moon.shadow.camera.left=-28;moon.shadow.camera.right=28;moon.shadow.camera.top=26;moon.shadow.camera.bottom=-26;moon.shadow.camera.near=1;moon.shadow.camera.far=100;moon.shadow.bias=-.00018;moon.shadow.normalBias=.035;scene.add(moon);worklight=new THREE.PointLight(0xd7e5ff,65,36,2);worklight.position.set(-11,166,5);scene.add(worklight);filllight=new THREE.PointLight(0xffd5a1,45,38,2);filllight.position.set(11,166,-4);scene.add(filllight);addBody();initEnvironments();makeCityGlow();initPost();
  resize();new ResizeObserver(resize).observe($('#viewport'));setupControls();if(matchMedia('(pointer:coarse),(max-width:760px)').matches)$('#glow').checked=false;lighting(true);
  Promise.all(['part-01.bin','part-02.bin','part-03.bin'].map(async name=>{const response=await fetch('model/'+name);if(!response.ok)throw new Error('Model '+name+' '+response.status);return new Uint8Array(await response.arrayBuffer())})).then(parts=>{const size=parts.reduce((sum,p)=>sum+p.length,0);if(size!==12989960)throw new Error('Model length mismatch');const arr=new Uint8Array(size);let offset=0;for(const p of parts){arr.set(p,offset);offset+=p.length}
- new GLTFLoader().parse(arr.buffer,'',g=>{model=g.scene;model.traverse(o=>{if(o.isMesh){let n=o.name;o.castShadow=/Columns|Girder|CrossingBeam|CrossBracing|FloorDeck|SafetyGuard|Protected|Equipment|Stockpile|LiftCore|EndPlate/.test(n);o.receiveShadow=/Columns|Girder|CrossingBeam|FloorDeck|SafetyGuard|Protected|FloorJoints|Equipment|Stockpile|LiftCore|EndPlate/.test(n);}});scene.add(model);lighting(false);reposition('A');intro();},err=>{console.error(err);showCard('読み込みに失敗しました','WebGL対応ブラウザで開き直してください。',null);});}).catch(err=>{console.error(err);showCard('3Dモデルを読み込めませんでした','通信環境を確認し、ページを再読み込みしてください。',null);});
+ new GLTFLoader().parse(arr.buffer,'',g=>{model=g.scene;model.traverse(o=>{if(o.isMesh){let n=o.name;o.castShadow=/Columns|Girder|CrossingBeam|CrossBracing|FloorDeck|SafetyGuard|Protected|Equipment|Stockpile|LiftCore|EndPlate/.test(n);o.receiveShadow=/Columns|Girder|CrossingBeam|FloorDeck|SafetyGuard|Protected|FloorJoints|Equipment|Stockpile|LiftCore|EndPlate/.test(n);}});scene.add(model);lighting(false);reposition('A');intro();},err=>{console.error(err);displayUnavailable='3Dモデルの読み込みに失敗しました。';intro();});}).catch(err=>{console.error(err);displayUnavailable='通信環境等により、3Dモデルを読み込めませんでした。';intro();});
  function frame(now){requestAnimationFrame(frame);let delta=Math.min(.22,(now-timePrev)/1000);timePrev=now;if(active){acc+=delta;let loops=0;while(acc>=1/120&&loops<30){step(1/120);acc-=1/120;loops++;}updateCam();updateUI();}tickAudio();renderFrame();}
  requestAnimationFrame(frame);
 }
