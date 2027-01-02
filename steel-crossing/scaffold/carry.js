@@ -277,12 +277,12 @@ function quizSummary(){let a=section(score+' / '+questions.length+' 問正解','
 // Real-time rendering uses the existing Blender GLB and additional schematic stair/landing geometry.
 const diagram=$('diagram'),ctx=diagram.getContext('2d');
 function setup3(){
- if(!T)return;try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;renderer.domElement.setAttribute('aria-label','足場と作業床の一人称自由歩行');$('view').prepend(renderer.domElement);scene=new T.Scene();scene.background=new T.Color(0xc2dae7);scene.fog=new T.Fog(0xc2dae7,27,65);camera=new T.PerspectiveCamera(70,1,.045,90);scene.add(camera,new T.HemisphereLight(0xebf6ff,0x6b6458,2.2));skyLight=scene.children.find(o=>o.isHemisphereLight);let sun=sunLight=new T.DirectionalLight(0xffedd0,2.1);sun.position.set(-9,15,-8);sun.intensity=2.25;scene.add(sun);if(!matchMedia('(pointer: coarse)').matches){renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-15;sun.shadow.camera.right=15;sun.shadow.camera.top=16;sun.shadow.camera.bottom=-16;sun.shadow.camera.near=.5;sun.shadow.camera.far=42;sun.shadow.bias=-.0003;sun.shadow.normalBias=.018;}buildTower();firstCargo=new T.Group();scene.add(firstCargo);stageCargo=new T.Group();goalCargo=new T.Group();avatar=new T.Group();fallCargo=new T.Group();fallCargo.visible=false;scene.add(stageCargo,goalCargo,avatar,fallCargo);render3=true;diagram.hidden=true;makeVR();makeFeet();resize();syncModel();modelReady=true}catch(e){console.warn('3D unavailable; diagram mode',e);renderer?.domElement?.remove();diagram.hidden=false;render3=false}
+ if(!T)return;try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;renderer.domElement.setAttribute('aria-label','足場と作業床の一人称自由歩行');$('view').prepend(renderer.domElement);scene=new T.Scene();scene.background=new T.Color(0xc2dae7);scene.fog=new T.Fog(0xc2dae7,27,65);camera=new T.PerspectiveCamera(70,1,.045,90);scene.add(camera,new T.HemisphereLight(0xebf6ff,0x6b6458,2.2));skyLight=scene.children.find(o=>o.isHemisphereLight);let sun=sunLight=new T.DirectionalLight(0xffedd0,2.1);sun.position.set(-9,15,-8);sun.intensity=2.25;scene.add(sun);if(!matchMedia('(pointer: coarse)').matches){renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-15;sun.shadow.camera.right=15;sun.shadow.camera.top=16;sun.shadow.camera.bottom=-16;sun.shadow.camera.near=.5;sun.shadow.camera.far=42;sun.shadow.bias=-.0003;sun.shadow.normalBias=.018;}sceneReflections();buildTower();firstCargo=new T.Group();scene.add(firstCargo);stageCargo=new T.Group();goalCargo=new T.Group();avatar=new T.Group();fallCargo=new T.Group();fallCargo.visible=false;scene.add(stageCargo,goalCargo,avatar,fallCargo);render3=true;diagram.hidden=true;makeVR();makeFeet();resize();syncModel();modelReady=true}catch(e){console.warn('3D unavailable; diagram mode',e);renderer?.domElement?.remove();diagram.hidden=false;render3=false}
 }
 const mats={};
 function mat(n,c,metal=0,rough=.65){return mats[n]||(mats[n]=new T.MeshStandardMaterial({color:c,metalness:metal,roughness:rough}))}
-function box(group,w,h,d,x,y,z,m){let o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);group.add(o);return o}
-function pipe(group,a,b,r,m,radial=8){let A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),o=new T.Mesh(new T.CylinderGeometry(r,r,d.length(),radial),m);o.position.copy(A).add(B).multiplyScalar(.5);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());group.add(o);return o}
+function box(group,w,h,d,x,y,z,m){let o=new T.Mesh(metricUV(new T.BoxGeometry(w,h,d),m,w,h,d),m);o.position.set(x,y,z);group.add(o);return o}
+function pipe(group,a,b,r,m,radial=8){let A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),geom=new T.CylinderGeometry(r,r,d.length(),radial),o=new T.Mesh(geom,m);if(m.userData?.tile){const uv=geom.attributes.uv,[a,b]=m.userData.tile;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*Math.PI*2*r/a,uv.getY(i)*d.length()/b)}o.position.copy(A).add(B).multiplyScalar(.5);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());group.add(o);return o}
 function ball(group,x,y,z,rx,ry,rz,m){let o=new T.Mesh(new T.SphereGeometry(1,12,8),m);o.position.set(x,y,z);o.scale.set(rx,ry,rz);group.add(o);return o}
 // Batch static stair components by material to keep mobile/VR draw calls low.
 function batchTower(group){
@@ -297,30 +297,87 @@ function batchTower(group){
  }
  for(const b of buckets.values()){let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(b.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(b.n,3));g.setAttribute('uv',new T.Float32BufferAttribute(b.u,2));g.computeBoundingSphere();group.add(new T.Mesh(g,b.m))}
 }
-function texture(kind){
- const cn=document.createElement('canvas');cn.width=kind==='tread'?512:256;cn.height=kind==='tread'?128:256;let c=cn.getContext('2d'),W=cn.width,H=cn.height,seed=551;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
- const bases={wood:'#aa8053',concrete:'#b8bab4',tread:'#aeb9bb',galv:'#b5bec0',soil:'#9c927e',roadplate:'#747779'};c.fillStyle=bases[kind]||bases.galv;c.fillRect(0,0,W,H);
- if(kind==='galv'||kind==='tread'){
-  // Original zinc spangle texture, modelled from the mottled highlights seen in site photos.
-  for(let i=0;i<360;i++){let x=rand()*W,y=rand()*H,r=3+rand()*16,v=135+rand()*75;c.fillStyle='rgba('+v+','+(v+6)+','+(v+8)+',.36)';c.beginPath();for(let j=0;j<6;j++){let a=j*Math.PI/3,rr=r*(.55+rand()*.55);j?c.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr):c.moveTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}c.closePath();c.fill()}
+// Original seamless material maps. Distances below are in model metres.
+const materialMaps={};
+function textureSet(kind){
+ if(materialMaps[kind])return materialMaps[kind];
+ const size=512,W=size,H=kind==='tread'?256:512,N=W*H;
+ const cv=()=>{let a=document.createElement('canvas');a.width=W;a.height=H;return a};
+ const colorCanvas=cv(),heightCanvas=cv(),roughCanvas=cv(),cc=colorCanvas.getContext('2d'),hc=heightCanvas.getContext('2d'),rc=roughCanvas.getContext('2d');
+ const col=cc.createImageData(W,H),height=hc.createImageData(W,H),rough=rc.createImageData(W,H);
+ const hash=(x,y,s=0)=>{let n=Math.imul(x+1099,374761393)+Math.imul(y+2009,668265263)+Math.imul(s+31,1274126177);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295};
+ const mod=(a,b)=>((a%b)+b)%b,blend=(a,b,t)=>a+(b-a)*t,sm=t=>t*t*(3-2*t),sat=v=>Math.max(0,Math.min(255,v));
+ function noise(u,v,nx,ny,seed=1){let x=u*nx,y=v*ny,i=Math.floor(x),j=Math.floor(y),a=sm(x-i),b=sm(y-j);return blend(blend(hash(mod(i,nx),mod(j,ny),seed),hash(mod(i+1,nx),mod(j,ny),seed),a),blend(hash(mod(i,nx),mod(j+1,ny),seed),hash(mod(i+1,nx),mod(j+1,ny),seed),a),b)}
+ function zinc(u,v){const n=17,xx=u*n,yy=v*n,ix=Math.floor(xx),iy=Math.floor(yy);let best=99,second=99,tone=0,dx=0,dy=0;
+  for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){let a=ix+i,b=iy+j,sa=mod(a,n),sb=mod(b,n),X=xx-(a+.18+hash(sa,sb,8)*.64),Y=yy-(b+.18+hash(sa,sb,9)*.64),d=X*X+Y*Y;if(d<best){second=best;best=d;tone=hash(sa,sb,10);dx=X;dy=Y}else if(d<second)second=d}
+  let edge=Math.max(0,1-(Math.sqrt(second)-Math.sqrt(best))*28),facet=Math.cos(Math.atan2(dy,dx)*3+tone*12);return {tone,facet,edge}
  }
- for(let i=0;i<3500;i++){let x=rand()*W,y=rand()*H,grey=rand()<.5?'35,32,29':'255,255,255';c.fillStyle='rgba('+grey+','+(.025+rand()*.15)+')';c.fillRect(x,y,kind==='wood'?1+rand()*35:1+rand()*3,kind==='wood'?1:1+rand()*3)}
- if(kind==='tread'){for(let y=12;y<H-6;y+=17)for(let x=11;x<W-8;x+=17){let xx=x+(Math.floor(y/17)%2)*4;c.fillStyle='#dce4e2';c.beginPath();c.ellipse(xx,y,3.8,3.8,0,0,Math.PI*2);c.fill();c.fillStyle='#747f7e';c.beginPath();c.ellipse(xx,y,3.0,3.0,0,0,Math.PI*2);c.fill();c.globalCompositeOperation='destination-out';c.beginPath();c.ellipse(xx,y,2.15,2.15,0,0,Math.PI*2);c.fill();c.globalCompositeOperation='source-over'}c.fillStyle='#d3d9d6';c.fillRect(0,0,W,4);c.fillRect(0,H-4,W,4)}
- if(kind==='wood')for(let i=0;i<20;i++){let y=rand()*H;c.fillStyle='#76533a65';c.fillRect(0,y,W,.8)}
- if(kind==='concrete'){for(let i=0;i<70;i++){let x=rand()*W,y=rand()*H;c.fillStyle='#797e7540';c.fillRect(x,y,1+rand()*3,1+rand()*8)}}
- if(kind==='roadplate'){
-  // Scuffed, mottled steel with worn edges and traces of oxidisation.
-  for(let i=0;i<150;i++){let x=rand()*W,y=rand()*H,len=3+rand()*57;c.strokeStyle=rand()>.58?'#b4b9b452':'#35373944';c.lineWidth=.35+rand()*.8;c.beginPath();c.moveTo(x,y);c.lineTo(x+len,y+(rand()-.5)*9);c.stroke()}
-  for(let i=0;i<190;i++){let t=rand(),a=rand()*W,b=rand()*H;if(t<.25)a=rand()*12;else if(t<.5)a=W-rand()*12;else if(t<.75)b=rand()*12;else b=H-rand()*12;c.fillStyle=rand()>.5?'#956c4a50':'#4b3b3250';c.fillRect(a,b,1+rand()*7,1+rand()*3)}
-  c.fillStyle='#4a4a4560';c.fillRect(0,0,W,2);c.fillRect(0,H-2,W,2);c.fillRect(0,0,2,H);c.fillRect(W-2,0,2,H)
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  let u=x/W,v=y/H,k=(y*W+x)*4,coarse=noise(u,v,5,5,2),mid=noise(u,v,24,24,3),fine=noise(u,v,91,91,4),grain=hash(x,y,5)-.5,base=0,r=0,g=0,b=0,h=128,q=205,alpha=255;
+  if(kind==='galv'||kind==='tread'){
+   let f=zinc(u,v),scuff=noise(u,v,110,12,7)-.5;let tint=(f.tone-.5)*23+f.facet*3-f.edge*2+(coarse-.5)*13+(fine-.5)*8+grain*8+scuff*5;
+   base=(kind==='tread'?174:188)+tint;r=base-2;g=base+2;b=base+4;h=128+(fine-.5)*18+grain*12+f.facet*2;q=170+f.tone*44+(coarse-.5)*20;
+   if(kind==='tread'){
+    // Staggered punched apertures, raised rolled rims and darker edge recesses.
+    const py=32,px=32,row=Math.floor(y/py),dy=mod(y,py)-py/2,dx=mod(x+(row%2)*16,px)-px/2,rr=Math.hypot(dx,dy);
+    const lip=Math.exp(-((rr-8.0)*(rr-8.0))/5.5),recess=Math.max(0,1-Math.abs(rr-5.8)/1.8);
+    r+=lip*25-recess*30;g+=lip*25-recess*30;b+=lip*24-recess*30;h+=lip*84-recess*46;q+=lip*14;
+    if(rr<5.4)alpha=0;
+   }
+  }else if(kind==='wood'){
+   let bands=noise(u,v,6,87,10),fibres=noise(u,v,30,212,11),wavy=v*33+(noise(u,v,5,6,12)-.5)*2.6;
+   // Localised growth-ring deformation around two knots, periodic at texture edges.
+   let knot=0;for(let [a,b0] of [[.23,.34],[.78,.78]]){let dx=Math.min(Math.abs(u-a),1-Math.abs(u-a))*1.2,dy=Math.min(Math.abs(v-b0),1-Math.abs(v-b0))*4,rad=Math.hypot(dx,dy);
+    knot+=Math.exp(-rad*rad*65)*(.52+.48*Math.cos(rad*100));wavy+=Math.exp(-rad*rad*12)*Math.sin(rad*20)*2.5}
+   let ring=Math.pow(.5+.5*Math.sin(wavy*Math.PI*2),9),shade=(bands-.5)*27+(fibres-.5)*22+grain*9-ring*27-knot*73+(coarse-.5)*24;
+   r=160+shade;g=128+shade*.8;b=86+shade*.63;h=128+(fibres-.5)*43-ring*38-knot*28+grain*13;q=218+fine*30;
+  }else if(kind==='roadplate'){
+   let scratch=noise(u,v,9,185,13),scuff=noise(u,v,7,29,14),oxide=Math.max(0,(coarse*.67+mid*.33-.60)*3.3),worn=Math.max(0,(scuff-.67)*65),groove=Math.pow(scratch,7)*43;
+   base=111+(coarse-.5)*26+(mid-.5)*24+(fine-.5)*17+grain*18+worn-groove;
+   r=base+oxide*32;g=base-oxide*7;b=base-2-oxide*21;h=128+(fine-.5)*45+grain*20-groove*.8+oxide*17;q=190+oxide*50+(mid-.5)*35;
+  }else if(kind==='soil'){
+   let pebble=Math.max(0,(fine-.67)*3.4),fine2=noise(u,v,165,165,17),wetpatch=(coarse-.5)*26+(mid-.5)*19;
+   r=158+wetpatch+pebble*37+grain*19;g=143+wetpatch+pebble*34+grain*19;b=114+wetpatch+pebble*29+grain*19;h=117+(fine2-.5)*42+pebble*80+grain*20;q=230+fine*23;
+  }else if(kind==='fence'){
+   let streak=noise(u,v,75,8,18),smudge=noise(u,v,6,17,19);
+   base=185+(coarse-.5)*17+(streak-.5)*16+(smudge-.5)*15+grain*6;r=base;g=base+3;b=base+1;h=128+(fine-.5)*11+grain*7;q=190+mid*31;
+  }else{
+   let pore=Math.pow(1-fine,10)*76,agg=noise(u,v,143,143,20),stain=(coarse-.5)*22+(mid-.5)*13;
+   base=176+stain+(agg-.5)*24+grain*18-pore;r=base+3;g=base+2;b=base-4;h=128+(agg-.5)*52+grain*21-pore*.65;q=216+fine*35;
+  }
+  col.data[k]=sat(r);col.data[k+1]=sat(g);col.data[k+2]=sat(b);col.data[k+3]=alpha;
+  height.data[k]=height.data[k+1]=height.data[k+2]=sat(h);height.data[k+3]=255;
+  rough.data[k]=rough.data[k+1]=rough.data[k+2]=sat(q);rough.data[k+3]=255;
  }
- if(kind==='soil')for(let i=0;i<550;i++){let x=rand()*W,y=rand()*H;c.fillStyle=rand()>.6?'#ded5bc80':'#625d5140';c.fillRect(x,y,1+rand()*4,1+rand()*3)}
- let t=new T.CanvasTexture(cn);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t
+ cc.putImageData(col,0,0);hc.putImageData(height,0,0);rc.putImageData(rough,0,0);
+ const tex=(a,color)=>{let t=new T.CanvasTexture(a);if(color)t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(8,renderer?.capabilities?.getMaxAnisotropy?.()||4);return t};
+ const scales={galv:[.25,.36],tread:[.64,.32],wood:[1.2,.24],roadplate:[1.35,1.35],soil:[1.6,1.6],concrete:[1.15,1.15],fence:[.8,1.5]};
+ const bumps={galv:.002,tread:.009,wood:.009,roadplate:.014,soil:.026,concrete:.012,fence:.002};
+ return materialMaps[kind]={map:tex(colorCanvas,true),bump:tex(heightCanvas,false),rough:tex(roughCanvas,false),scale:scales[kind],bumpScale:bumps[kind]};
 }
-function surface(name,color,metal,rough,kind){let m=mat(name,color,metal,rough);if(!m.map){m.map=texture(kind);if(kind==='tread'){m.alphaTest=.5;m.side=T.DoubleSide}m.needsUpdate=true}return m}
+function surface(name,color,metal,rough,kind){
+ let m=mat(name,color,metal,rough);if(!m.map){let v=textureSet(kind);m.map=v.map;m.bumpMap=v.bump;m.roughnessMap=v.rough;m.bumpScale=v.bumpScale;m.userData.tile=v.scale;m.userData.kind=kind;
+ if(kind==='tread'){m.alphaTest=.48;m.side=T.DoubleSide}m.needsUpdate=true}return m;
+}
+function metricUV(g,m,w,h,d){
+ if(!m.userData?.tile)return g;
+ let uv=g.attributes.uv,n=g.attributes.normal,[a,b]=m.userData.tile;
+ for(let i=0;i<uv.count;i++){const nx=Math.abs(n.getX(i)),ny=Math.abs(n.getY(i));let U=nx>.9?d:w,V=ny>.9?d:h,u=uv.getX(i),v=uv.getY(i);
+  if(m.userData.kind==='wood'&&V>U*1.4){uv.setXY(i,v*V/a,u*U/b)}else uv.setXY(i,u*U/a,v*V/b);
+ }
+ return g;
+}
+function sceneReflections(){
+ // Small generated panorama: sky, cloud streaks and muted reflected horizon.
+ try{const c=document.createElement('canvas');c.width=256;c.height=128;const q=c.getContext('2d'),g=q.createLinearGradient(0,0,0,128);
+ g.addColorStop(0,'#688eaf');g.addColorStop(.3,'#a5c6df');g.addColorStop(.48,'#e9e9df');g.addColorStop(.53,'#a2a398');g.addColorStop(.75,'#6d6c65');g.addColorStop(1,'#4e4c47');q.fillStyle=g;q.fillRect(0,0,256,128);
+ for(let i=0;i<7;i++){q.fillStyle='rgba(243,247,249,.17)';q.beginPath();q.ellipse(17+i*39,34+(i%3)*6,22,5,0,0,Math.PI*2);q.fill()}
+ let tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;tx.mapping=T.EquirectangularReflectionMapping;let pm=new T.PMREMGenerator(renderer);let out=pm.fromEquirectangular(tx);scene.environment=out.texture;pm.dispose();tx.dispose();
+ }catch(e){console.warn('Reflection environment unavailable',e)}
+}
 function plate(g,x0,x1,z0,z1,y,perforated,steel,dark){
  let len=x1-x0,wide=z1-z0;if(len<.015||wide<.015)return;let x=(x0+x1)/2,z=(z0+z1)/2;
- let top=new T.Mesh(new T.PlaneGeometry(len,wide),perforated);top.rotation.x=-Math.PI/2;top.position.set(x,y,z);g.add(top);
+ let geom=new T.PlaneGeometry(len,wide),uv=geom.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*len/perforated.userData.tile[0],uv.getY(i)*wide/perforated.userData.tile[1]);let top=new T.Mesh(geom,perforated);top.rotation.x=-Math.PI/2;top.position.set(x,y,z);g.add(top);
  for(let zz of [z0+.016,z1-.016]){box(g,len,.045,.032,x,y-.023,zz,steel);box(g,len,.009,.045,x,y-.046,zz,dark)}
  for(let xx of [x0+.024,x1-.024]){box(g,.048,.06,wide,xx,y-.03,z,steel);for(let zz of [z0+.06,z1-.06]){box(g,.075,.025,.054,xx,y-.045,zz,dark)}}
  for(let zz of [z-wide*.24,z+wide*.24])box(g,len,.022,.025,x,y-.035,zz,steel);
@@ -329,15 +386,16 @@ function buildTower(){
  if(towerGroup){scene.remove(towerGroup);clearGroup(towerGroup)}
  towerGroup=new T.Group();const g=new T.Group();siteGroup=new T.Group();swayGroup=new T.Group();edgeRailGroup=new T.Group();deckRailGroup=new T.Group();towerGroup.add(siteGroup,swayGroup);swayGroup.add(g,edgeRailGroup,deckRailGroup);scene.add(towerGroup);railTargets=[];
  const d=dim(),h=d.h,bay=d.bay,w=d.width,{l,r,z1,z2,land,left,right,front,workEnd,returnEnd,outer,blockMinX,blockMaxX,blockMinZ,blockMaxZ}=geo,top=topHeight(),radius=d.post/2;
- const steel=surface('galv',0xe1e6e7,.49,.41,'galv'),dark=surface('joint',0x8f9b9e,.41,.56,'galv'),deck=surface('nonSlip',0xe0e6e5,.30,.47,'tread'),stripe=mat('mark',0xf5c14b,.05,.62),blue=mat('bluePaint',0x3d6e8d,.05,.58),ground=surface('soil',0xd9cbb1,.0,.97,'soil'),wood=surface('woodGrain',0xd1ae80,.02,.91,'wood'),wall=surface('building',0xe1ddd1,.01,.88,'concrete'),concrete=surface('cement',0xbfc0b7,.01,.9,'concrete'),glass=mat('window',0x557a91,.20,.20),shadow=mat('footplate',0x444a47,.1,.83),anchorMat=mat('lifeline',0xb74330,.25,.56);
+ const steel=surface('galv',0xffffff,.72,.66,'galv'),dark=surface('joint',0xa9b2b4,.62,.79,'galv'),deck=surface('nonSlip',0xffffff,.58,.75,'tread'),stripe=mat('mark',0xf5c14b,.05,.62),blue=mat('bluePaint',0x3d6e8d,.05,.58),ground=surface('soil',0xffffff,.0,1,'soil'),wood=surface('woodGrain',0xffffff,.02,1,'wood'),wall=surface('building',0xffffff,.01,1,'concrete'),concrete=surface('cement',0xdfdfda,.01,1,'concrete'),glass=mat('window',0x557a91,.20,.20),shadow=mat('footplate',0x444a47,.1,.83),anchorMat=mat('lifeline',0xb74330,.25,.56);
  // Worksite entrance, continuous temporary hoarding and retracted double mesh gate.
  box(g,50,.18,40,-2,-.13,2,ground);
- deck.roughness=weather==='ice'?.19:wet()?.30:.47;deck.color.set(weather==='snow'?0xf5f8fa:wet()?0xa7bec8:0xe0e6e5);
+ deck.roughness=weather==='ice'?.24:wet()?.43:.75;deck.color.set(weather==='snow'?0xffffff:wet()?0xc0d4dc:0xffffff);
  if(scene){scene.background.set(lighting==='night'?0x17283f:wet()?0x9baeb9:0xc2dae7);scene.fog.color.copy(scene.background);scene.fog.near=weather==='snow'?12:27;scene.fog.far=weather==='snow'?30:65;if(skyLight)skyLight.intensity=lighting==='night'?.55:wet()?1.45:2.2;if(sunLight){sunLight.intensity=lighting==='night'?.48:wet()?1.0:2.25}}
  if(wet()){let puddle=mat('water',0x6f8790,.35,.14);for(let k=0;k<14;k++){let x=site.x0+.7+(k*3.71)%(site.x1-site.x0-1.4),z=site.z0+.7+(k*2.19)%(site.z1-site.z0-1.4);if(!insideHouse(x,z,0))ball(g,x,-.035,z,.24+(k%4)*.11,.003,.14+(k%3)*.09,puddle)}}
  if(lighting==='night'){let lamp=mat('nightLamp',0xffe8ad,.1,.4);lamp.emissive.set(0xffbe58);lamp.emissiveIntensity=1.5;for(let x of [left,right,workEnd]){pipe(g,[x,.0,front-.7],[x,3.4,front-.7],.025,dark);box(g,.25,.08,.18,x,3.36,front-.7,lamp)}}
 
- const road=surface('roadplate',0xa4a6a4,.27,.78,'roadplate'),roadDark=mat('roadEdge',0x585b5b,.32,.77),fence=surface('hoarding',0xe4e5dd,.13,.82,'concrete'),fenceRib=mat('fenceRib',0xbdc5c0,.15,.76),gateFrame=mat('gateFrame',0x4d6265,.40,.6),hole=mat('liftingSlot',0x343739,.18,.9);
+ const road=surface('roadplate',0xffffff,.52,.94,'roadplate'),roadDark=mat('roadEdge',0x585b5b,.32,.77),fence=surface('hoarding',0xffffff,.38,.84,'fence'),fenceRib=surface('fenceRib',0xe0e4e2,.38,.84,'fence'),gateFrame=mat('gateFrame',0x4d6265,.40,.6),hole=mat('liftingSlot',0x343739,.18,.9);
+ for(const m of Object.values(mats))if(m.map)m.envMapIntensity=lighting==='night'?.16:wet()?.45:.70;
  for(let p of site.plates){let x=(p.a+p.b)/2,z=(p.z0+p.z1)/2;box(g,p.b-p.a,.025,p.z1-p.z0,x,-.005,z,road);for(let a of [p.a+.13,p.b-.13]){box(g,.10,.001,.053,a,.008,z,hole);box(g,.105,.002,.012,a,.009,z+.028,roadDark)}}
  const postsSite=new Set();
  for(let f of site.fences){
@@ -451,7 +509,7 @@ function buildTower(){
 function setupEffects(){if(!scene||!T)return;if(weatherFX){scene.remove(weatherFX);weatherFX.geometry.dispose();weatherFX.material.dispose();weatherFX=null}if(dropMesh){scene.remove(dropMesh);dropMesh.geometry.dispose();dropMesh.material.dispose();dropMesh=null}if(weather==='rain'||weather==='snow'){let pos=new Float32Array(240*3);for(let i=0;i<240;i++){pos[i*3]=(Math.random()-.5)*16;pos[i*3+1]=Math.random()*8;pos[i*3+2]=(Math.random()-.5)*16}let geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));weatherFX=new T.Points(geo,new T.PointsMaterial({color:weather==='snow'?0xffffff:0xacc8dc,size:weather==='snow'?.045:.026,transparent:true,opacity:.75}));weatherFX.frustumCulled=false;scene.add(weatherFX)}if(fallingObjects){dropMesh=new T.Mesh(new T.BoxGeometry(.22,.11,.15),new T.MeshStandardMaterial({color:0x8a6748,roughness:.8}));dropMesh.visible=false;scene.add(dropMesh)}}
 function updateEffects(dt,p){if(weatherFX){weatherFX.position.set(p.x,p.y,p.z);let a=weatherFX.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-dt*(weather==='rain'?6:.75);if(y<0)y+=8;a.setY(i,y)}a.needsUpdate=true}if(dropMesh){dropMesh.visible=!!dropEvent&&!dropEvent.hit;if(dropMesh.visible){dropMesh.position.set(dropEvent.x,dim().h+Math.max(.05,dim().h+1-2.7*dropEvent.t*dropEvent.t),dropEvent.z);dropMesh.rotation.x=dropEvent.t*4}}}
 function clearGroup(g){while(g&&g.children.length){let child=g.children[0];g.remove(child);child.traverse(o=>{if(o.geometry)o.geometry.dispose()})}}
-function crate(g,w,h,d,loc){const board=surface('crate',0xddb68a,0,.88,'wood'),edge=mat('crateEdge',0x6e4526,0,.83),strap=mat('strap',0x323c3e,.1,.6);let [x,y,z]=loc;if(load==='timber'){for(let a of [-1,0,1])for(let b of [-1,1])box(g,w,.047,d/2-.005,x,y+a*.049,z+b*d/4,board);for(let xx of [-w*.31,w*.31]){box(g,.028,h+.008,d+.009,x+xx,y,z,strap)}return}box(g,w,h,d,x,y,z,board);for(let xx of [-w*.31,w*.31]){box(g,.033,.008,d+.012,x+xx,y+h/2+.005,z,strap);box(g,.033,h+.008,.009,x+xx,y,z+d/2+.005,strap);box(g,.033,h+.008,.009,x+xx,y,z-d/2-.005,strap)}
+function crate(g,w,h,d,loc){const board=surface('crate',0xffffff,0,1,'wood'),edge=mat('crateEdge',0x6e4526,0,.83),strap=mat('strap',0x323c3e,.1,.6);let [x,y,z]=loc;if(load==='timber'){for(let a of [-1,0,1])for(let b of [-1,1])box(g,w,.047,d/2-.005,x,y+a*.049,z+b*d/4,board);for(let xx of [-w*.31,w*.31]){box(g,.028,h+.008,d+.009,x+xx,y,z,strap)}return}box(g,w,h,d,x,y,z,board);for(let xx of [-w*.31,w*.31]){box(g,.033,.008,d+.012,x+xx,y+h/2+.005,z,strap);box(g,.033,h+.008,.009,x+xx,y,z+d/2+.005,strap);box(g,.033,h+.008,.009,x+xx,y,z-d/2-.005,strap)}
  for(let yy of [-h*.5,h*.5])box(g,w+.013,.018,d+.012,x,y+yy,z,edge);
  for(let xx of [-w*.48,w*.48])for(let zz of [-d*.49,d*.49])box(g,.027,h,.027,x+xx,y,z+zz,edge)
 }
@@ -660,3 +718,4 @@ function drawVR(dt,p,ux,uz){
 function frame(t){let dt=clamp((t-last)/1000,0,.05);last=t;updateVRInput(dt);simulate(dt);if(render3)draw3(dt);else{$('visionShade').style.opacity=String(reduce?0:Math.min(.65,healthEffect().vision*.55));draw2();let alc=health.alcohol&&!reduce&&!fall;diagram.style.filter=alc?'blur('+(health.alcohol*.65)+'px)':'';let ghost=$('doubleVision');if(alc){if(ghost.width!==diagram.width||ghost.height!==diagram.height){ghost.width=diagram.width;ghost.height=diagram.height}let cx=ghost.getContext('2d');cx.clearRect(0,0,ghost.width,ghost.height);cx.drawImage(diagram,0,0);ghost.style.opacity=String(.12+.07*health.alcohol);ghost.style.transform='translate('+((5+health.alcohol*5)*Math.sin(simClock*1.3))+'px,'+(health.alcohol*3*Math.cos(simClock*1.7))+'px)'}else ghost.style.opacity='0';requestAnimationFrame(frame)}}
 setup3();resize();window.addEventListener('resize',resize);start('empty');if(render3)renderer.setAnimationLoop(frame);else requestAnimationFrame(frame)
 })();
+
