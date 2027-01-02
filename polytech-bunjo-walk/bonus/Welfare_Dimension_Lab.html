@@ -18,22 +18,24 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none}body{h
 @media(max-width:800px), (pointer:coarse) and (max-height:520px){header{padding:7px 8px}header h1{font-size:16px}.backlinks{gap:3px}.backlinks a{padding:4px;font-size:10px}.backlinks #reset{padding:4px;font-size:10px}nav{padding:5px 6px;gap:4px}nav button{flex:1 1 0;font-size:12px;padding:7px 4px}.workspace{display:flex;flex-direction:column;padding:5px;gap:0}.stage{flex:1;min-height:0}.view{min-height:80px}.stage-head{padding:5px 8px;gap:4px}.stage-head h2{font-size:14px}.toggle button{font-size:11px;padding:5px 6px}.move-guide{display:none}.stat-row{display:grid}.stat{padding:5px 7px}.stat b{font-size:16px}.stat span{font-size:9px}.controls{padding:4px 7px}.xr-opts{padding:4px 7px}#xrStatus{flex:1 1 100%;font-size:10px;line-height:1.2}.sidebar{display:none;position:fixed;z-index:20;inset:auto 5px 5px;max-height:calc(100dvh - 100px);height:min(75dvh,650px);box-shadow:0 -8px 35px #112b3760;padding:7px}.settings-open .sidebar{display:flex}.settings-open .stage .view{pointer-events:none}.settings-open .sidebar .plan{height:clamp(160px,31vh,280px)}#openSettings{display:inline-block;background:#087c83;color:#fff}#closeSettings{display:block;flex:0 0 36px}#focusMode{display:inline-block}.immersive:not(.settings-open) .sidebar{display:none}.immersive .stage-head{padding:5px 8px}.immersive .controls,.immersive .xr-opts{padding:4px 7px}.immersive .pad{grid-template-columns:repeat(3,38px)}.immersive .pad button{min-height:32px}.immersive #openSettings{display:inline-block}.immersive.settings-open .sidebar{display:flex}}
 @media(max-height:480px) and (min-width:801px){header small,.move-guide,#xrStatus,.stat span{display:none}.controls{padding:3px 7px}.view{min-height:60px}.stage-head{padding:4px 8px}.stat{padding:4px}.xr-opts{padding:3px 6px}}
 @media(max-height:520px) and (max-width:800px), (pointer:coarse) and (max-height:520px){.stat-row,#xrStatus{display:none}.stage-head{padding:3px}.view{min-height:55px}.sidebar{height:calc(100dvh - 70px);max-height:none}.controls .toggle{gap:3px}}
+
+#dimToggle{white-space:nowrap} .rail-item{flex-wrap:wrap}.rail-item button{white-space:nowrap}@media(max-width:520px){.controls .toggle button{font-size:10px;padding:5px 6px}.overlay{font-size:11px;line-height:1.45;max-width:90%}}
 </style></head>
-<body><header><div><h1>住宅寸法体感ラボ</h1><small>住宅改修・バリアフリー教材 ｜ 独立した寸法検討空間 v4</small></div><div class="backlinks"><a href="../bonus.html" target="_top">一覧に戻る</a><a href="../#map" target="_top">分譲地へ戻る</a><button id="reset">初期状態</button></div></header>
+<body><header><div><h1>住宅寸法体感ラボ</h1><small>住宅改修・バリアフリー教材 ｜ 独立した寸法検討空間 v5</small></div><div class="backlinks"><a href="../bonus.html" target="_top">一覧に戻る</a><a href="../#map" target="_top">分譲地へ戻る</a><button id="reset">初期状態</button></div></header>
 <nav id="tabs"><button class="active" data-mode="corridor">廊下</button><button data-mode="course">L字・スロープ</button><button data-mode="entrance">玄関</button><button data-mode="toilet">トイレ</button></nav>
 <main class="workspace"><section class="stage"><div class="stage-head"><h2 id="modeTitle">廊下の幅を体感</h2><div class="toggle" id="eyes"><button class="active" data-eye="stand">立位 1,600mm</button><button data-eye="chair">車椅子目線 1,100mm</button></div></div>
 <div class="view"><canvas id="view3d"></canvas><canvas id="viewGL"></canvas><div class="overlay" id="overlay"></div><span class="reticle"></span><div class="view-note">ドラッグ／スワイプで視点回転</div></div>
-<div class="controls"><div class="pad"><button data-move="forward">▲</button><button data-move="left">◀</button><button data-move="back">▼</button><button data-move="right">▶</button><button data-move="home">入口</button></div><div class="move-guide"><b>移動：</b>WASD・矢印ボタン<br><b>視点：</b>画面をドラッグ／スマホはスワイプ</div><div class="toggle"><button id="lookBack">180° 振り返る</button><button id="envelope" aria-pressed="false">通行幅表示</button><button id="doorQuick">近い扉を開閉（E）</button></div></div>
+<div class="controls"><div class="pad"><button data-move="forward">▲</button><button data-move="left">◀</button><button data-move="back">▼</button><button data-move="right">▶</button><button data-move="home">入口</button></div><div class="move-guide"><b>移動：</b>WASD・矢印ボタン<br><b>視点：</b>画面をドラッグ／スマホはスワイプ</div><div class="toggle"><button id="lookBack">180° 振り返る</button><button id="envelope" aria-pressed="false">通行幅表示</button><button id="dimToggle" class="active" aria-pressed="true">寸法表示</button><button id="doorQuick">近い扉を開閉（E）</button></div></div>
 <div class="xr-opts"><button id="vrStart" class="primary" disabled>VR確認中…</button><button id="gyroMode">向きで見る</button><button id="focusMode">体験画面を拡大</button><button id="openSettings">設定</button><span id="xrStatus" role="status">3D表示を読み込み中…</span></div><div class="stat-row"><div class="stat"><b id="clear">780 mm</b><span>最小有効幅（手すり突出を考慮）</span></div><div class="stat"><b id="inner">780 mm</b><span>壁内法幅</span></div><div class="stat"><b id="remaining">—</b><span>比較用通行幅との差</span></div></div></section>
 <aside class="sidebar"><div class="settings-tabs" role="group" aria-label="設定の切替"><button class="active" data-settings="0">寸法</button><button data-settings="1">平面図・手すり</button><button data-settings="2">比較・操作</button><button id="closeSettings" aria-label="設定を閉じる">×</button></div><section class="card settings-page"><h3>空間寸法 <span>内法寸法 / mm</span></h3><div id="dimensions"></div><div class="presets" id="presets"></div></section>
-<section class="card settings-page" hidden><h3>平面図 <span>扉・便器・手すり</span></h3><div class="plan"><canvas id="plan"></canvas></div><p class="plan-note">壁タップで手すりを追加、手すり・便器はドラッグで移動、扉はタップで開閉できます。</p><div class="row"><select id="newWall"><option value="left">左壁</option><option value="right">右壁</option><option value="back">奥壁</option><option value="front">入口側壁</option></select><select id="newType"><option value="h">水平手すり</option><option value="v">縦手すり</option><option value="l">L型手すり</option></select><button class="primary" id="addRail">追加</button></div><div id="railList" class="rail-list"></div><div id="railEdit" class="rail-edit" hidden></div></section>
+<section class="card settings-page" hidden><h3>平面図 <span>扉・便器・手すり</span></h3><div class="plan"><canvas id="plan"></canvas></div><p class="plan-note">壁タップで手すりを追加、手すり・便器はドラッグで移動、扉はタップで開閉できます。</p><div class="row"><select id="newWall"><option value="left">左壁</option><option value="right">右壁</option><option value="back">奥壁</option><option value="front">入口側壁</option></select><select id="newType"><option value="h">横手すり</option><option value="v">縦手すり</option><option value="l">L型手すり</option></select><button class="primary" id="addRail">追加</button></div><div id="railList" class="rail-list"></div><div id="railEdit" class="rail-edit" hidden></div></section>
 <section class="card settings-page" hidden><h3>比較条件</h3><div class="field"><label>比較用の人体／機器の幅（参考）</label><select id="bodySize" style="width:100%"><option value="450">立位・身体幅 450 mm</option><option value="650">車椅子想定幅 650 mm</option><option value="800">介助時・参考幅 800 mm</option></select></div><div id="warning" class="warning"></div><p class="small">比較幅は学習用の仮定値です。法令・住宅性能表示の適合判定や個々の利用者への適合確認は別途行います。</p><div class="small help-inline"><b>操作：</b>WASD・方向ボタンで移動、画面ドラッグで視点変更。Questは左スティックで移動、右スティックで旋回、グリップで設定。周囲に障害物がない状態で利用し、気分が悪くなったら中止してください。</div></section></aside></main>
 <footer class="footer"><b>Meta Quest：</b> Questブラウザの別タブで開いてVR体験を開始。左スティックで移動、右スティックで30°旋回、グリップで設定パネルを表示します。VR酔いや接触を避けるため、周囲に障害物がないことを確認し、立ち位置は動かさずコントローラーで移動してください。<br><b>学習のポイント：</b> 壁間の寸法（内法）と、手すり・建具などを差し引いた実際に通れる幅（有効幅）の違いを確認します。寸法を変えて、立ち座り・方向転換・移動時の空間を考えましょう。<br>簡易3Dによる寸法比較教材です。実物大の物理的体感・施工可否の判定を保証するものではありません。</footer>
 <script>
 "use strict";
 const $=id=>document.getElementById(id), clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), mm=n=>Math.round(n*1000), val=n=>n/1000;
 const cfg={course:{title:"L字・段差解消コース",w:1000,d:3500,door:900,step:0,wRange:[550,2200],dRange:[1800,6500],presets:[650,750,900,1000,1200,1500]},corridor:{title:"廊下の幅を体感",w:780,d:3200,door:780,step:0,wRange:[550,2200],dRange:[1600,6000],presets:[650,750,780,900,1200,1500]},entrance:{title:"玄関の広さを体感",w:1400,d:2000,door:800,step:180,wRange:[800,3000],dRange:[1000,4000],presets:[900,1200,1400,1800,2200]},toilet:{title:"トイレの広さを体感",w:900,d:1650,door:750,step:0,wRange:[650,3000],dRange:[1100,3500],presets:[800,900,1200,1500,1800]}};
-let mode="corridor", eye="stand", nextId=1, states={}, selected=null, showEnvelope=false, keys=new Set(), press=new Set(), dragging=null, planDrag=null;
+let mode="corridor", eye="stand", nextId=1, states={}, selected=null, showEnvelope=false, showDims=true, keys=new Set(), press=new Set(), dragging=null, planDrag=null;
 const AID={none:"なし",step:"踏み台",ramp:"段差解消スロープ"},DOOR_TYPE={hinged:"片開き",sliding:"片引き"};
 function make(m){let c=cfg[m];return {w:c.w,d:c.d,door:c.door,step:c.step,rails:[],x:0,z:m==="corridor"||m==="course"?.38:m==="entrance"?-1.55:-.85,yaw:0,pitch:m==="course"?-.18:-.025,
   corridorCount:4,corridorDoor:750,corridorStep:50,closedDoors:{},selectedDoor:0,doorType:"hinged",doorSwing:"out",doorOpen:true,toiletX:Math.round(c.w/2),toiletBack:20,
@@ -91,11 +93,36 @@ function dims(){let c=C(),s=S();$("modeTitle").textContent=c.title;let a=field(m
  $("doorQuick").style.display=mode==="entrance"||mode==="course"?"none":"inline-block";
 }
 
-function capRail(r){let s=S();if(mode==="course"){if(!courseWalls(s).some(q=>q.id===r.wall))r.wall="left";let span=wallSpan(r,s);r.height=clamp(r.height,450,1500);r.length=clamp(r.length,160,r.type==="v"?Math.min(1600,2*(r.height-100)):Math.min(1800,span));let half=r.type==="v"?25:r.length/2;r.pos=clamp(r.pos,half,span-half);return}let span=wallSpan(r,s); r.length=clamp(r.length,160,Math.min(1800,span));r.pos=clamp(r.pos,0,span);r.height=clamp(r.height,450,1500); if(r.type==="v")r.length=clamp(r.length,160,Math.min(2*(r.height-100),2*(2200-r.height),1600)); if(r.type==="h"||r.type==="l")r.pos=clamp(r.pos,r.length/2,span-r.length/2);if(r.wall==="front"){let solid=(s.w-(mode==="corridor"?s.w:s.door))/2;let half=r.type==="v"?25:r.length/2;if(solid>=2*half){r.pos=r.pos<s.w/2?clamp(r.pos,half,solid-half):clamp(r.pos,s.w-solid+half,s.w-half)}else {r.wall="left";r.pos=clamp(s.d/2,r.type==="v"?0:r.length/2,s.d-(r.type==="v"?0:r.length/2))}};capDoorRail(r)}
-const wallJP={left:"左壁",right:"右壁",back:"奥壁",front:"入口側壁"}, typeJP={h:"水平",v:"縦",l:"L型"};
-function addRail(wall,pos,type=$("newType").value){let s=S();if(wall==="front"&&mode!=="course"){let solid=(s.w-(mode==="corridor"?s.w:s.door))/2;if(solid<(type==="v"?50:160)||pos!=null&&pos>solid&&pos<s.w-solid)return; if(pos==null)pos=solid/2;}let span=wallSpan({wall},s);let r={id:nextId++,wall,pos:pos??span/2, type,length:type==="v"?500:wall==="front"&&mode!=="course"?Math.min(650,(s.w-s.door)/2):650,height:800};capRail(r);s.rails.push(r);selected=r.id;railUI();updateStats()}
+
+const RAIL_RADIUS=.019,RAIL_R_MM=19;
+function railWallXZ(r,t,off=.071){let s=S();if(mode==="course"){let q=courseWalls(s).find(q=>q.id===r.wall)||courseWalls(s)[0],f=clamp(t/q.len,0,1);return [q.x+(q.x2-q.x)*f+q.nx*off,q.z+(q.z2-q.z)*f+q.nz*off]}let w=s.w/1000,d=s.d/1000;if(r.wall==="left")return [-w/2+off,t];if(r.wall==="right")return [w/2-off,t];if(r.wall==="back")return [-w/2+t,d-off];return [-w/2+t,off]}
+function railBase(r){let s=S(),[x,z]=railWallXZ(r,r.pos/1000,.001);if(mode==="entrance")return z>=s.d/1000*.43?s.step/1000:0;if(mode==="course"){let c=courseData(s);return z>=c.stop?c.r:0}return 0}
+function railTopLimit(r){return Math.min(2200,Math.floor(((mode==="course"?2.4+courseData().r:2.4)-railBase(r)-.06)*100)*10)}
+function railLengthLimit(r){return r.type==="v"?Math.min(1600,r.height-100):Math.min(1800,wallSpan(r))}
+function railHeightLabel(r){return r.type==="v"?"縦手すりの最上端高さ":"横手すりの上端高さ"}
+function railSummary(r){return r.type==="l"?"横上端 "+Math.round(r.height)+" / 縦最上端 "+Math.round(r.topHeight)+" mm":(r.type==="v"?"最上端 ":"上端 ")+Math.round(r.height)+" mm"}
+function capRail(r){let s=S();if(!Object.keys(wallNames()).includes(r.wall))r.wall="left";
+  if(!Number.isFinite(r.height))r.height=r.type==="v"?1400:800;if(!Number.isFinite(r.topHeight))r.topHeight=r.height+550;
+  r.height=Math.round(clamp(r.height,450,r.type==="v"?railTopLimit(r):Math.min(1500,railTopLimit(r)-(r.type==="l"?120:0))));
+  r.length=clamp(r.length,160,Math.max(160,railLengthLimit(r)));
+  let span=wallSpan(r,s),half=r.type==="v"?26:r.length/2;r.pos=clamp(r.pos,half,Math.max(half,span-half));
+  if(mode!=="course"&&r.wall==="front"){let solid=(s.w-(mode==="corridor"?s.w:s.door))/2;if(solid>=2*half){r.pos=r.pos<s.w/2?clamp(r.pos,half,solid-half):clamp(r.pos,s.w-solid+half,s.w-half)}else{r.wall="left";r.length=clamp(r.length,160,Math.max(160,railLengthLimit(r)));half=r.type==="v"?26:r.length/2;r.pos=clamp(s.d/2,half,s.d-half)}}
+  capDoorRail(r);
+  r.height=Math.round(clamp(r.height,450,r.type==="v"?railTopLimit(r):Math.min(1500,railTopLimit(r)-(r.type==="l"?120:0))));
+  if(r.type==="v")r.length=clamp(r.length,160,Math.max(160,railLengthLimit(r)));
+  r.topHeight=Math.round(clamp(r.topHeight,r.height+120,Math.max(r.height+120,railTopLimit(r))));
+}
+function railParts(r){let p=r.pos/1000,L=r.length/1000,h=r.height/1000-RAIL_RADIUS,lo=r.type==="v"?(r.height-r.length)/1000+RAIL_RADIUS:h,pa=r.type==="v"?p:p-L/2+RAIL_RADIUS,pb=r.type==="v"?p:p+L/2-RAIL_RADIUS,top=r.type==="l"?r.topHeight/1000-RAIL_RADIUS:h;
+  let A=wallPoint(r,pa,lo),B=wallPoint(r,pb,h),C=r.type==="l"?wallPoint(r,pb,top):null;
+  let mounts=r.type==="v"?[[p,lo+(h-lo)*.20],[p,lo+(h-lo)*.80]]:[[pa+(pb-pa)*.16,h],[pa+(pb-pa)*.84,h]];
+  if(C)mounts.push([pb,h+(top-h)*.78]);
+  return {p,L,h,lo,pa,pb,top,A,B,C,mounts};
+}
+
+const wallJP={left:"左壁",right:"右壁",back:"奥壁",front:"入口側壁"}, typeJP={h:"横",v:"縦",l:"L型"};
+function addRail(wall,pos,type=$("newType").value){let s=S();if(wall==="front"&&mode!=="course"){let solid=(s.w-(mode==="corridor"?s.w:s.door))/2;if(solid<(type==="v"?50:160)||pos!=null&&pos>solid&&pos<s.w-solid)return; if(pos==null)pos=solid/2;}let span=wallSpan({wall},s);let r={id:nextId++,wall,pos:pos??span/2, type,length:type==="v"?500:wall==="front"&&mode!=="course"?Math.min(650,(s.w-s.door)/2):650,height:type==="v"?1400:800,topHeight:1350};capRail(r);s.rails.push(r);selected=r.id;railUI();updateStats()}
 $("addRail").onclick=()=>addRail($("newWall").value);
-function railUI(){let s=S();let sel=$("newWall"),old=sel.value,names=wallNames();sel.innerHTML=Object.entries(names).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join("");sel.value=old in names?old:"left";$("newWall").querySelector('option[value="front"]').disabled=(mode!=="course"&&(mode==="corridor"||s.w-s.door<320));if($("newWall").value==="front"&&$("newWall").querySelector('option[value="front"]').disabled)$("newWall").value="left";if(!s.rails.some(r=>r.id===selected))selected=null;$("railList").innerHTML=s.rails.length?s.rails.map(r=>'<div class="rail-item '+(r.id===selected?'selected':'')+'" data-rail="'+r.id+'"><b>'+wallNames()[r.wall]+'</b>'+typeJP[r.type]+'・'+Math.round(r.height)+'mm高<button data-del="'+r.id+'">削除</button></div>').join(""):'<span class="small">手すりなし</span>';document.querySelectorAll("[data-rail]").forEach(el=>el.onclick=()=>{selected=+el.dataset.rail;railUI()});document.querySelectorAll("[data-del]").forEach(b=>b.onclick=e=>{e.stopPropagation();s.rails=s.rails.filter(r=>r.id!==+b.dataset.del);if(selected===+b.dataset.del)selected=null;railUI();updateStats()});let r=s.rails.find(r=>r.id===selected),ed=$("railEdit");ed.hidden=!r;if(!r)return;let span=wallSpan(r,s);ed.innerHTML='<div class="row"><select id="editWall">'+Object.entries(wallNames()).map(([k,v])=>'<option value="'+k+'" '+(k===r.wall?'selected':'')+'>'+v+'</option>').join("")+'</select><select id="editType">'+Object.entries(typeJP).map(([k,v])=>'<option value="'+k+'" '+(k===r.type?'selected':'')+'>'+v+'</option>').join("")+'</select></div>'+railField("位置（壁端から）","pos",0,span,r.pos)+railField("手すりの長さ","length",160,Math.min(1800,span),r.length)+railField("中心高さ","height",450,1500,r.height);$("editWall").onchange=()=>{r.wall=$("editWall").value;capRail(r);railUI();updateStats()};$("editType").onchange=()=>{r.type=$("editType").value;capRail(r);railUI();updateStats()};ed.querySelectorAll("[data-rkey]").forEach(el=>el.oninput=()=>{let n=Number(el.value);if(!Number.isFinite(n)||el.value==="")return;r[el.dataset.rkey]=n;capRail(r);let parent=el.closest(".field");parent.querySelector("strong").textContent=Math.round(r[el.dataset.rkey])+" mm";parent.querySelectorAll("input").forEach(i=>{if(i!==el)i.value=r[el.dataset.rkey]});updateStats()});}
+function railUI(){let s=S();let sel=$("newWall"),old=sel.value,names=wallNames();sel.innerHTML=Object.entries(names).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join("");sel.value=old in names?old:"left";$("newWall").querySelector('option[value="front"]').disabled=(mode!=="course"&&(mode==="corridor"||s.w-s.door<320));if($("newWall").value==="front"&&$("newWall").querySelector('option[value="front"]').disabled)$("newWall").value="left";if(!s.rails.some(r=>r.id===selected))selected=null;$("railList").innerHTML=s.rails.length?s.rails.map(r=>'<div class="rail-item '+(r.id===selected?'selected':'')+'" data-rail="'+r.id+'"><b>'+wallNames()[r.wall]+'</b>'+typeJP[r.type]+'・'+railSummary(r)+'<button data-del="'+r.id+'">削除</button></div>').join(""):'<span class="small">手すりなし</span>';document.querySelectorAll("[data-rail]").forEach(el=>el.onclick=()=>{selected=+el.dataset.rail;railUI()});document.querySelectorAll("[data-del]").forEach(b=>b.onclick=e=>{e.stopPropagation();s.rails=s.rails.filter(r=>r.id!==+b.dataset.del);if(selected===+b.dataset.del)selected=null;railUI();updateStats()});let r=s.rails.find(r=>r.id===selected),ed=$("railEdit");ed.hidden=!r;if(!r)return;let span=wallSpan(r,s);ed.innerHTML='<div class="row"><select id="editWall">'+Object.entries(wallNames()).map(([k,v])=>'<option value="'+k+'" '+(k===r.wall?'selected':'')+'>'+v+'</option>').join("")+'</select><select id="editType">'+Object.entries(typeJP).map(([k,v])=>'<option value="'+k+'" '+(k===r.type?'selected':'')+'>'+v+'</option>').join("")+'</select></div>'+railField("位置（壁端から）","pos",0,span,r.pos)+railField(r.type==="v"?"縦手すりの全長":"横手すりの全長","length",160,railLengthLimit(r),r.length)+railField(railHeightLabel(r),"height",450,r.type==="v"?railTopLimit(r):1500,r.height)+(r.type==="l"?railField("縦部分の最上端高さ","topHeight",r.height+120,railTopLimit(r),r.topHeight):"")+'<p class="small">高さは握り部の上端まで。仕上げ床（手すり中央直下）を0とします。</p>';$("editWall").onchange=()=>{r.wall=$("editWall").value;capRail(r);railUI();updateStats()};$("editType").onchange=()=>{r.type=$("editType").value;capRail(r);railUI();updateStats()};ed.querySelectorAll("[data-rkey]").forEach(el=>{el.oninput=()=>{let n=Number(el.value);if(!Number.isFinite(n)||el.value==="")return;r[el.dataset.rkey]=n;capRail(r);ed.querySelectorAll("[data-rkey]").forEach(i=>{let k=i.dataset.rkey;if(k==="length")i.max=railLengthLimit(r);if(k==="height")i.max=r.type==="v"?railTopLimit(r):1500;if(k==="topHeight"){i.min=r.height+120;i.max=railTopLimit(r)}if(k==="pos")i.max=wallSpan(r);if(i!==el)i.value=Math.round(r[k]);i.closest(".field").querySelector("strong").textContent=Math.round(r[k])+" mm"});updateStats()};el.onchange=()=>{capRail(r);railUI();updateStats()}});}
 function railField(label,k,min,max,v){return '<div class="field"><label>'+label+' <strong>'+Math.round(v)+' mm</strong></label><div class="pair"><input data-rkey="'+k+'" type="range" min="'+min+'" max="'+max+'" step="10" value="'+v+'"><input data-rkey="'+k+'" type="number" min="'+min+'" max="'+max+'" step="10" value="'+Math.round(v)+'"></div></div>'}
 function minWidth(){let s=S();if(mode==="course"){let c=courseData(s),rails=s.rails,first=s.w-(rails.some(r=>r.wall==="left")?90:0)-(rails.some(r=>r.wall==="right")?90:0),second=s.courseW-(rails.some(r=>r.wall==="back")?90:0)-(rails.some(r=>r.wall==="branchInner")?90:0);return Math.max(0,Math.min(first,c.l?second:first))}let intervals=[[],[]];s.rails.forEach(r=>{let idx=r.wall==="left"?0:r.wall==="right"?1:-1;if(idx<0)return;let half=r.type==="v"?20:r.length/2;intervals[idx].push([r.pos-half,r.pos+half])});let both=intervals[0].some(a=>intervals[1].some(b=>a[0]<=b[1]&&b[0]<=a[1]));return Math.max(0,s.w-(both?180:(intervals[0].length||intervals[1].length?90:0)))}
 function updateStats(){let s=S(),w=minWidth(),body=+$("bodySize").value,diff=w-body;$("clear").textContent=w+" mm";$("inner").textContent=(mode==="course"&&s.courseShape!=="straight"?Math.min(s.w,s.courseW):s.w)+" mm";$("remaining").textContent=(diff>=0?"+":"")+diff+" mm";let warn=$("warning");warn.className="warning"+(diff<0?" alert":"");let t=diff<0?"設定した比較用幅より "+Math.abs(diff)+" mm 狭い状態です。":"設定した比較用幅に対して "+diff+" mm の幅差があります。";
@@ -107,6 +134,8 @@ function updateStats(){let s=S(),w=minWidth(),body=+$("bodySize").value,diff=w-b
 }
 document.querySelectorAll("[data-settings]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-settings]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".settings-page").forEach((x,i)=>x.hidden!==undefined&&(x.hidden=i!==+b.dataset.settings))});
 $("openSettings").onclick=()=>document.body.classList.toggle("settings-open");$("closeSettings").onclick=()=>document.body.classList.remove("settings-open");
+function toggleDimensions(){showDims=!showDims;$("dimToggle").classList.toggle("active",showDims);$("dimToggle").setAttribute("aria-pressed",String(showDims));if(webgl)webgl.panelKey="";}
+$("dimToggle").onclick=toggleDimensions;
 $("bodySize").onchange=updateStats;$("envelope").onclick=()=>{showEnvelope=!showEnvelope;$("envelope").classList.toggle("active",showEnvelope);$("envelope").setAttribute("aria-pressed",showEnvelope)};
 $("tabs").onclick=e=>{let b=e.target.closest("[data-mode]");if(!b)return;mode=b.dataset.mode;selected=null;xrWall="left";motionOffset=null;motionPitchOffset=null;document.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("active",x===b));dims();railUI();updateStats()};
 $("eyes").onclick=e=>{let b=e.target.closest("[data-eye]");if(!b)return;eye=b.dataset.eye;document.querySelectorAll("[data-eye]").forEach(x=>x.classList.toggle("active",x===b));$("bodySize").value=eye==="chair"?"650":"450";updateStats()};
@@ -122,8 +151,16 @@ function poly(p,col,stroke=null){faces.push({p,col,stroke})}
 function box(x,y,z,w,h,d,col){const a=[x-w/2,y,z-d/2],b=[x+w/2,y,z-d/2],c=[x+w/2,y,z+d/2],e=[x-w/2,y,z+d/2],A=[a[0],y+h,a[2]],B=[b[0],y+h,b[2]],C=[c[0],y+h,c[2]],E=[e[0],y+h,e[2]];const cols=Array.isArray(col)?col:[col,col,col];poly([a,b,B,A],cols[1]);poly([b,c,C,B],cols[2]);poly([c,e,E,C],cols[1]);poly([e,a,A,E],cols[2]);poly([A,B,C,E],cols[0]);poly([a,e,c,b],cols[2])}
 function tube(a,b,r,col,n=9){let d=b.map((x,i)=>x-a[i]),l=Math.hypot(...d);if(l<.001)return;d=d.map(x=>x/l);let u=Math.abs(d[1])<.9?[-d[2],0,d[0]]:[1,0,0],ul=Math.hypot(...u);u=u.map(x=>x/ul);let v=[d[1]*u[2]-d[2]*u[1],d[2]*u[0]-d[0]*u[2],d[0]*u[1]-d[1]*u[0]],p=[],q=[];for(let i=0;i<n;i++){let t=2*Math.PI*i/n,off=u.map((x,j)=>r*(x*Math.cos(t)+v[j]*Math.sin(t)));p.push(a.map((x,j)=>x+off[j]));q.push(b.map((x,j)=>x+off[j]))}for(let i=0;i<n;i++)poly([p[i],p[(i+1)%n],q[(i+1)%n],q[i]],shade(col,.84+.17*Math.cos(i/n*2*Math.PI)));poly(p,col);poly(q,col)}
 function shade(hex,k){if(hex[0]!=="#"||hex.length!==7)return hex;let n=parseInt(hex.slice(1),16),r=(n>>16)&255,g=(n>>8)&255,b=n&255;return "#"+[r,g,b].map(x=>clamp(Math.round(x*k),0,255).toString(16).padStart(2,"0")).join("")}
-function wallPoint(r,t,h,off=.071){let s=S();if(mode==="course"){let q=courseWalls(s).find(q=>q.id===r.wall)||courseWalls(s)[0],f=clamp(t/q.len,0,1),x=q.x+(q.x2-q.x)*f+q.nx*off,z=q.z+(q.z2-q.z)*f+q.nz*off;return[x,h+courseFloor(s,z,x),z]}let w=s.w/1000,d=s.d/1000;if(r.wall==="left")return [-w/2+off,h,t];if(r.wall==="right")return [w/2-off,h,t];if(r.wall==="back")return [-w/2+t,h,d-off];return [-w/2+t,h,off]}
-function railGeo(r){let p=r.pos/1000,h=r.height/1000,L=r.length/1000,col=r.id===selected?"#d58038":"#ad8153";let a=r.type==="v"?wallPoint(r,p,h-L/2):wallPoint(r,p-L/2,h),b=r.type==="v"?wallPoint(r,p,h+L/2):wallPoint(r,p+L/2,h);tube(a,b,.019,col,11);if(r.type==="l"){let c=wallPoint(r,p+L/2,h+Math.min(.55,L));tube(b,c,.019,col,11)}for(let q of (r.type==="v"?[[p,h-L*.35],[p,h+L*.35]]:[[p-L*.36,h],[p+L*.36,h]])){tube(wallPoint(r,q[0],q[1],.013),wallPoint(r,q[0],q[1],.071),.012,"#898c87",8)}}
+
+function wallPoint(r,t,h,off=.071){let [x,z]=railWallXZ(r,t,off);return[x,h+railBase(r),z]}
+function railGeo(r){let g=railParts(r),col=r.id===selected?"#d58038":"#ad8153",rad=RAIL_RADIUS;
+ tube(g.A,g.B,rad,col,11); // Draw rounded terminal caps in the Canvas fallback.
+ function cap(a){for(let j=0;j<6;j++){let v=-Math.PI/2+j*Math.PI/6,V=v+Math.PI/6;for(let i=0;i<12;i++){let u=i*Math.PI/6,U=u+Math.PI/6;let point=(phi,theta)=>[a[0]+rad*Math.cos(phi)*Math.cos(theta),a[1]+rad*Math.sin(phi),a[2]+rad*Math.cos(phi)*Math.sin(theta)];poly([point(v,u),point(v,U),point(V,U),point(V,u)],shade(col,.87+.13*Math.cos(u)))}}}
+ cap(g.A);cap(g.B);tube(wallPoint(r,g.pa,g.lo,.012),g.A,rad,col,9);
+ if(g.C){tube(g.B,g.C,rad,col,11);cap(g.C);tube(wallPoint(r,g.pb,g.top,.012),g.C,rad,col,9)}else tube(wallPoint(r,g.pb,g.h,.012),g.B,rad,col,9);
+ for(let [q,y] of g.mounts)tube(wallPoint(r,q,y,.013),wallPoint(r,q,y,.071),.012,"#898c87",8)
+}
+
 function sceneCourse(s){let c=courseData(s),{w,d,b,l,dir,t,stop,r,len,rw}=c,H=2.4+r;
  function slab(a,A,z,Z,y,col="#c9ab82"){poly([[a,y,z],[A,y,z],[A,y,Z],[a,y,Z]],col,"#bda88c")}
  for(let z=0;z<stop-.001;z+=.28)slab(-w/2,w/2,z,Math.min(stop,z+.28),0);
@@ -165,11 +202,97 @@ function scene(){faces=[];let s=S();if(mode==="course"){sceneCourse(s);return}le
  s.rails.forEach(railGeo);if(showEnvelope){let bw=+$("bodySize").value/1000,zz=clamp(s.z+.7,-approachLength(s)+.15,d-.15),y=roomFloor(s,zz)+.012;poly([[s.x-bw/2,y,zz-.15],[s.x+bw/2,y,zz-.15],[s.x+bw/2,y,zz+.15],[s.x-bw/2,y,zz+.15]],"rgba(0,137,146,.45)","#087c83")}
 }
 
+// Shared dimension geometry. Coordinates and labels are both in the same metric model.
+const DIM_COL="#087c83",RAIL_DIM_COL="#b65c28";
+function dimensionOverlay(s=S()){if(!showDims)return "";let r=s.rails.find(q=>q.id===selected),a="";
+ if(mode==="corridor"&&s.corridorCount){let q=corridorDoors(s)[s.selectedDoor]||corridorDoors(s)[0];a+="<br>扉開口 "+mm(q.w)+" mm ／ 段差 "+s.corridorStep+" mm"}
+ if(mode==="toilet")a+="<br>扉開口 "+s.door+" mm";
+ if(mode==="entrance")a+="<br>開口 "+s.door+" mm ／ 外部 "+s.extStep+" mm ／ 框 "+s.step+" mm";
+ if(r)a+="<br><span style=\"color:#ffcc9d\">"+typeJP[r.type]+"手すり "+railSummary(r)+"</span>";return a}
+function dimensionDescriptors(s=S()){
+ let a=[],W=s.w/1000,D=s.d/1000,hw=W/2;
+ let put=(id,label,A,B,opts={})=>{let length=Math.hypot(...A.map((n,i)=>B[i]-n));if(length<.001)return;let p=opts.labelAt||A.map((n,i)=>(n+B[i])/2+(i===1?.085:0));a.push({id,label,A,B,labelAt:p,extA:opts.extA,extB:opts.extB,color:opts.color||DIM_COL,priority:opts.priority??1,tick:opts.tick||null,measurement:opts.measurement??mm(length)})};
+ function width(id,label,x0,x1,z,y,baseY=y-.09,opts={}){put(id,label,[x0,y,z],[x1,y,z],{extA:[x0,baseY,z],extB:[x1,baseY,z],...opts})}
+ function depth(id,label,z0,z1,x,y,baseY=y-.09,opts={}){put(id,label,[x,y,z0],[x,y,z1],{extA:[x,baseY,z0],extB:[x,baseY,z1],...opts})}
+ function height(id,label,x,z,y0,y1,tick=[1,0,0],opts={}){put(id,label,[x,y0,z],[x,y1,z],{tick,labelAt:[x+tick[0]*.055,(y0+y1)/2,z+tick[2]*.055],...opts})}
+ if(mode==="course"){
+  let c=courseData(s),z=Math.max(.36,Math.min(c.stop*.52,1.3));
+  width("width","手前幅 "+s.w+" mm",-hw,hw,z,.44,0,{priority:3});
+  depth("depth","手前全長 "+s.d+" mm",0,D,-c.dir*(hw-.075),c.r+.67,0);
+  if(c.l){let x=c.dir*(hw+c.l*.52);depth("branchWidth","曲がり後幅 "+s.courseW+" mm",c.t,D,x,c.r+.45,c.r,{priority:3});let lo=Math.min(c.dir*hw,c.dir*(hw+c.l)),hi=Math.max(c.dir*hw,c.dir*(hw+c.l));width("branchLength","曲がり後長さ "+s.courseL+" mm",lo,hi,D-.09,c.r+.70,c.r)}
+  if(c.r>0){let x=-c.dir*(hw-.08);height("courseRise","段差 "+s.courseRise+" mm",x,c.stop-.025,0,c.r,[c.dir,0,0],{priority:3});
+   if(s.courseAid==="ramp"){let y=c.r+.12;depth("courseRamp","水平長 "+mm(c.len)+" mm",c.stop-c.len,c.stop,c.rw/2-.025,y,0,{extA:[c.rw/2-.025,0,c.stop-c.len],extB:[c.rw/2-.025,c.r,c.stop],priority:2});width("courseRampW","スロープ幅 "+mm(c.rw)+" mm",-c.rw/2,c.rw/2,c.stop-c.len*.55,c.r*.45+.10,c.r*.45,{priority:2});}
+  }
+ }else{
+  let z=mode==="entrance"?D*.25:mode==="toilet"?Math.max(.16,D*.25):Math.min(D*.62,Math.max(1.25,D*.52)),y=mode==="toilet"?.65:.40;
+  width("width","内法幅 "+s.w+" mm",-hw,hw,z,y,0,{priority:3});
+  depth("depth","奥行 "+s.d+" mm",0,D,-hw+.065,mode==="entrance"?Math.max(.70,s.step/1000+.18):.62,0);
+  if(mode==="corridor"){
+   let q=corridorDoors(s)[s.selectedDoor]||corridorDoors(s)[0];if(q){let x=q.side*(hw-.09);depth("door","扉開口 "+mm(q.w)+" mm",q.z-q.w/2,q.z+q.w/2,x,1.82,1.91,{priority:2});if(s.corridorStep)height("doorStep","段差 "+s.corridorStep+" mm",q.side*(hw-.044),q.z-q.w/2+.055,0,s.corridorStep/1000,[0,0,1],{priority:2});}
+  }else{
+   width("door","有効開口 "+s.door+" mm",-s.door/2000,s.door/2000,-.07,1.80,1.98,{priority:3});
+   if(mode==="entrance"){
+    let split=D*.43,ext=s.extStep/1000,r=s.step/1000,x=-Math.min(hw-.06,s.door/2000+.10);
+    if(ext)height("extStep","外部段差 "+s.extStep+" mm",x,-.035,-ext,0,[1,0,0],{priority:3});
+    if(r)height("step","框高さ "+s.step+" mm",-hw+.08,split-.035,0,r,[1,0,0],{priority:3});
+    for(let [outer,kind,rise,zEnd,lo] of [[true,s.extAid,ext,0,-ext],[false,s.kamachiAid,r,split,0]]){if(kind!=="ramp"||!rise)continue;let l=aidLength(s,outer),rw=aidWidth(s,outer),y=lo+rise+.11,xx=rw/2-.012;depth(outer?"externalRamp":"kamachiRamp","水平長 "+mm(l)+" mm",zEnd-l,zEnd,xx,y,lo,{extA:[xx,lo,zEnd-l],extB:[xx,lo+rise,zEnd],priority:2});}
+   }else if(mode==="toilet"){let b=toiletFootprint(s),z=b.back-.20; if(s.toiletX>0)width("toiletX","便器中心 "+s.toiletX+" mm",-hw,b.x,z,.92,.85,{priority:2});if(s.toiletBack>0)depth("toiletBack","背面 "+s.toiletBack+" mm",b.back,D,b.x+.06,1.05,.85,{priority:1});}
+  }
+ }
+ // Measure the exact upper surface of the grip, not its axis or fixing plates.
+ let rr=s.rails.slice().sort((a,b)=>(b.id===selected)-(a.id===selected));
+ for(let r of rr){let p=r.pos/1000,span=wallSpan(r)/1000,base=railBase(r),g=railParts(r),active=r.id===selected,opts={color:RAIL_DIM_COL,priority:active?5:4};
+  function rh(id,t,top,label){
+   // Keep dimension line next to the handle, slightly toward the viewer.
+   let dir=t+.15<=span?1:-1,dimT=clamp(t+dir*.15,.035,span-.035),[x,z]=railWallXZ(r,dimT,.17),P=wallPoint(r,t,top,.071),F=[P[0],base,P[2]];
+   let [xa,za]=railWallXZ(r,dimT,0),[xb,zb]=railWallXZ(r,Math.min(span,dimT+.025),0);let tick=[xb-xa,0,zb-za],len=Math.hypot(...tick)||1;tick=tick.map(v=>v/len);
+   if(Math.abs(tick[0])+Math.abs(tick[2])<.01)tick=[1,0,0];
+   height(id,label,x,z,base,base+top,tick,{...opts,extA:F,extB:P,labelAt:[x+(P[0]-railWallXZ(r,t,0)[0])*.7,base+top*.52,z+(P[2]-railWallXZ(r,t,0)[1])*.7]})
+  }
+  rh("railHeight:"+r.id,p,r.height/1000,(r.type==="v"?"縦最上端 ":"横上端 ")+Math.round(r.height)+" mm");
+  if(r.type==="l")rh("railTop:"+r.id,g.pb,r.topHeight/1000,"縦最上端 "+Math.round(r.topHeight)+" mm");
+  if(active){if(r.type==="v"){let [x,z]=railWallXZ(r,p,.135);let dimT=clamp(p-.14,.035,span-.035),[ox,oz]=railWallXZ(r,dimT,.25);height("railLength:"+r.id,"全長 "+Math.round(r.length)+" mm",ox,oz,base+(r.height-r.length)/1000,base+r.height/1000,[1,0,0],{...opts,priority:2,extA:[x,base+(r.height-r.length)/1000,z],extB:[x,base+r.height/1000,z]});}
+   else{let t0=p-r.length/2000,t1=p+r.length/2000,P0=wallPoint(r,t0,r.height/1000+.13,.16),P1=wallPoint(r,t1,r.height/1000+.13,.16);put("railLength:"+r.id,"横全長 "+Math.round(r.length)+" mm",P0,P1,{...opts,priority:2,extA:wallPoint(r,t0,r.height/1000,.071),extB:wallPoint(r,t1,r.height/1000,.071)});}
+  }
+ }
+ return a.sort((x,y)=>y.priority-x.priority);
+}
+function dimensionSegments(d){let {A,B}=d,delta=B.map((x,i)=>x-A[i]),l=Math.hypot(...delta),axis=delta.map(x=>x/l),tick=d.tick||[0,1,0];if(Math.abs(axis[1])>.9&&!d.tick)tick=[1,0,0];let v=axis.map((x,i)=>x*.032+tick[i]*.04),segments=[[A,B]];for(let p of [A,B])segments.push([p.map((x,i)=>x-v[i]),p.map((x,i)=>x+v[i])]);if(d.extA)segments.push([d.extA,A]);if(d.extB)segments.push([d.extB,B]);return segments}
+function drawCanvasDimensions(ctx,W,H,transform,f){if(!showDims)return;let dpr=Math.min(2,devicePixelRatio||1),list=dimensionDescriptors(),labels=[];
+ function proj(v){let p=transform(v);if(p[2]<.06)return null;let x=W/2+p[0]*f/p[2],y=H/2-p[1]*f/p[2];return{x,y,z:p[2]}}
+ function visible(v){return v&&v.x>-W*.4&&v.x<W*1.4&&v.y>-H*.4&&v.y<H*1.4}
+ ctx.save();ctx.lineWidth=1.65*dpr;ctx.font="bold "+Math.max(11,12*dpr)+"px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+ for(let d of list){let lp=proj(d.labelAt);if(!lp||lp.z>7)continue;if(mode==="course"){let s=S(),v=d.labelAt;let ok=true;for(let t=.15;t<1;t+=.15)if(!courseInside(s,s.x+(v[0]-s.x)*t,s.z+(v[2]-s.z)*t,0)){ok=false;break}if(!ok)continue}
+  ctx.strokeStyle=d.color;for(let [A,B] of dimensionSegments(d)){let a=proj(A),b=proj(B);if(!a||!b||!visible(a)&&!visible(b))continue;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
+  if(lp.x<5||lp.x>W-5||lp.y<5||lp.y>H-5)continue;let tw=ctx.measureText(d.label).width+12*dpr,th=20*dpr,x=clamp(lp.x-tw/2,2,Math.max(2,W-tw-2)),y=clamp(lp.y-th/2,2,Math.max(2,H-th-2));if(labels.some(o=>x<o.x+o.w+4&&x+tw+4>o.x&&y<o.y+o.h+4&&y+th+4>o.y))continue;
+  labels.push({x,y,w:tw,h:th});ctx.fillStyle="#fffffff2";ctx.fillRect(x,y,tw,th);ctx.lineWidth=dpr;ctx.strokeStyle=d.color;ctx.strokeRect(x,y,tw,th);ctx.fillStyle=d.color;ctx.fillText(d.label,x+tw/2,y+th/2);
+ }ctx.restore();
+}
+function rebuildDimensions(w){let T=w.T,key=geometryKey()+"|"+S().selectedDoor;if(w.dimKey===key)return;w.dimKey=key;
+ if(w.dimensionGroup){w.world.remove(w.dimensionGroup);w.dimensionGroup.traverse(o=>{if(!o.isSprite)o.geometry?.dispose?.();if(o.material){o.material.map?.dispose?.();o.material.dispose?.()}})}
+ let group=new T.Group(),points=new Map(),sprites=[];
+ for(let d of dimensionDescriptors()){if(!points.has(d.color))points.set(d.color,[]);let verts=points.get(d.color);for(let seg of dimensionSegments(d))verts.push(...seg[0],...seg[1]);
+  let canvas=document.createElement("canvas"),cx=canvas.getContext("2d");cx.font="bold 34px sans-serif";canvas.width=Math.ceil(cx.measureText(d.label).width+30);canvas.height=54;cx=canvas.getContext("2d");cx.font="bold 34px sans-serif";cx.fillStyle="rgba(255,255,255,.96)";cx.fillRect(0,0,canvas.width,canvas.height);cx.strokeStyle=d.color;cx.lineWidth=3;cx.strokeRect(1.5,1.5,canvas.width-3,canvas.height-3);cx.fillStyle=d.color;cx.textAlign="center";cx.textBaseline="middle";cx.fillText(d.label,canvas.width/2,canvas.height/2+1);
+  let texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.minFilter=T.LinearFilter;let mat=new T.SpriteMaterial({map:texture,transparent:true,depthTest:true,depthWrite:false,toneMapped:false});let sprite=new T.Sprite(mat);sprite.name=d.id;sprite.position.set(...d.labelAt);sprite.scale.set(canvas.width/canvas.height*.13,.13,1);sprite.renderOrder=5;group.add(sprite);sprites.push({sprite,ratio:canvas.width/canvas.height,priority:d.priority,d});
+ }
+ for(let [color,verts] of points){let geo=new T.BufferGeometry();geo.setAttribute("position",new T.Float32BufferAttribute(verts,3));let lines=new T.LineSegments(geo,new T.LineBasicMaterial({color,depthTest:true,depthWrite:false,toneMapped:false}));lines.renderOrder=4;group.add(lines)}
+ w.dimensionGroup=group;w.dimensionSprites=sprites;w.world.add(group);
+}
+function updateDimensions(w,vr){if(!showDims){if(w.dimensionGroup)w.dimensionGroup.visible=false;return}rebuildDimensions(w);w.dimensionGroup.visible=true;
+ // Scale labels to a legible screen size; world-anchored in immersive VR.
+ let s=S(),eye=vr?new w.T.Vector3(s.x,eyeHeight()+roomFloor(s,s.z),s.z):w.camera.getWorldPosition(new w.T.Vector3()),occupied=[];
+ if(!vr)w.camera.updateMatrixWorld(true);
+ for(let item of w.dimensionSprites){let {sprite,ratio,priority}=item,dist=eye.distanceTo(sprite.position);sprite.visible=dist>.20&&dist<8;if(!sprite.visible)continue;let scale=vr?clamp(dist*.055,.095,.24):clamp(dist*.045,.075,.24);sprite.scale.set(ratio*scale,scale,1);
+  if(!vr){let v=sprite.position.clone().project(w.camera);if(v.z< -1||v.z>1||Math.abs(v.x)>1.1||Math.abs(v.y)>1.1){sprite.visible=false;continue}let h=scale/(Math.max(.3,dist)*Math.tan(w.camera.fov*Math.PI/360)),ww=h*ratio/w.camera.aspect,L=v.x-ww/2,R=v.x+ww/2,T=v.y-h/2,B=v.y+h/2;if(occupied.some(o=>L<o.R+.015&&R>o.L-.015&&T<o.B+.018&&B>o.T-.018)){sprite.visible=false;continue}occupied.push({L,R,T,B})}
+ }
+}
+
 function render(){resize(cv);let W=cv.width,H=cv.height,s=S();ctx.fillStyle="#c9d3d2";ctx.fillRect(0,0,W,H);scene();let ey=eyeHeight()+roomFloor(s,s.z),sy=Math.sin(s.yaw),cy=Math.cos(s.yaw),sp=Math.sin(s.pitch),cp=Math.cos(s.pitch),f=Math.min(W*.83,H*.91);
 function tr(v){let dx=v[0]-s.x,dy=v[1]-ey,dz=v[2]-s.z,lx=dx*cy-dz*sy,lz=dx*sy+dz*cy;return[lx,dy*cp-lz*sp,dy*sp+lz*cp]}
 function clip(p){let ret=[],near=.055;for(let i=0;i<p.length;i++){let a=p[i],b=p[(i+1)%p.length],ia=a[2]>=near,ib=b[2]>=near;if(ia)ret.push(a);if(ia!==ib){let k=(near-a[2])/(b[2]-a[2]);ret.push(a.map((x,j)=>x+(b[j]-x)*k))}}return ret}
 let items=[];for(let face of faces){let p=clip(face.p.map(tr));if(p.length<3)continue;let dep=p.reduce((a,v)=>a+v[2],0)/p.length;items.push({p,col:face.col,stroke:face.stroke,dep})}items.sort((a,b)=>b.dep-a.dep);for(let o of items){ctx.beginPath();o.p.forEach((p,i)=>{let x=W/2+p[0]*f/p[2],y=H/2-p[1]*f/p[2];if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)});ctx.closePath();ctx.fillStyle=o.col;ctx.fill();if(o.stroke){ctx.strokeStyle=o.stroke;ctx.lineWidth=.8;ctx.stroke()}}
-$("overlay").innerHTML=(mode==="course"?courseOverlay(s):"内法幅 "+s.w+" mm　×　奥行 "+s.d+" mm")+"<br>目線高さ "+Math.round(eyeHeight()*1000)+" mm"+(performance.now()<noticeUntil?"<br>"+moveNotice:"");
+drawCanvasDimensions(ctx,W,H,tr,f);
+$("overlay").innerHTML=(mode==="course"?courseOverlay(s):"内法幅 "+s.w+" mm　×　奥行 "+s.d+" mm")+"<br>目線高さ "+Math.round(eyeHeight()*1000)+" mm"+dimensionOverlay(s)+(performance.now()<noticeUntil?"<br>"+moveNotice:"");
 }
 let planMap=null;
 function drawCoursePlan(){let s=S(),c=courseData(s),{w,d,b,l,dir,t,stop,r,len,rw}=c,PW=pc.width,PH=pc.height,min=dir<0?-w/2-l:-w/2,max=dir>0?w/2+l:w/2,k=Math.max(.1,Math.min((PW-44)/(max-min),(PH-42)/d)),ox=(PW-(max-min)*k)/2-min*k,base=(PH+d*k)/2;planMap={x:ox,rw:0,k,base};
@@ -507,19 +630,17 @@ function initGeometry(w){
  }
  }
  // Rounded rails with wall anchor plates and return ends. Center offset 71mm; 19mm radius => 90mm projection.
- function rail(r){let p=r.pos/1000,h=r.height/1000,L=r.length/1000,m=r.id===selected?M.railSelected:M.rail,rad=.019;
-  let A=r.type==="v"?wallPoint(r,p,h-L/2):wallPoint(r,p-L/2,h),B=r.type==="v"?wallPoint(r,p,h+L/2):wallPoint(r,p+L/2,h);
-  cylinder(A,B,rad,m,rad,18);sphere(...A,rad,rad,rad,m,14);sphere(...B,rad,rad,rad,m,14);
-  // Rounded end returns toward wall, extending no farther than the nominal rail envelope.
-  let e1=r.type==="v"?wallPoint(r,p,h-L/2,.012):wallPoint(r,p-L/2,h,.012),e2=r.type==="v"?wallPoint(r,p,h+L/2,.012):wallPoint(r,p+L/2,h,.012);
-  cylinder(e1,A,rad,m,rad,14);
-  if(r.type==="l"){let hh=Math.min(.55,L),C=wallPoint(r,p+L/2,h+hh),Cend=wallPoint(r,p+L/2,h+hh,.012);cylinder(B,C,rad,m,rad,18);sphere(...C,rad,rad,rad,m,12);cylinder(Cend,C,rad,m,rad,14)}else cylinder(e2,B,rad,m,rad,14);
-  let mounts=r.type==="v"?[[p,h-L*.34],[p,h+L*.34]]:[[p-L*.35,h],[p+L*.35,h]];
-  if(r.type==="l")mounts.push([p+L/2,h+Math.min(.55,L)*.7]);
-  for(let [q,y] of mounts){let face=wallPoint(r,q,y,.001),plate=wallPoint(r,q,y,.008),tip=wallPoint(r,q,y,.061);cylinder(face,plate,.026,M.silver,.026,16);cylinder(plate,tip,.011,M.metal);sphere(...tip,.014,.014,.014,M.silver,10);
+
+ function rail(r){let g=railParts(r),m=r.id===selected?M.railSelected:M.rail,rad=RAIL_RADIUS;
+  cylinder(g.A,g.B,rad,m,rad,18);sphere(...g.A,rad,rad,rad,m,16);sphere(...g.B,rad,rad,rad,m,16);
+  cylinder(wallPoint(r,g.pa,g.lo,.012),g.A,rad,m,rad,14);
+  if(g.C){cylinder(g.B,g.C,rad,m,rad,18);sphere(...g.C,rad,rad,rad,m,16);cylinder(wallPoint(r,g.pb,g.top,.012),g.C,rad,m,rad,14)}
+  else cylinder(wallPoint(r,g.pb,g.h,.012),g.B,rad,m,rad,14);
+  for(let [q,y] of g.mounts){let face=wallPoint(r,q,y,.001),plate=wallPoint(r,q,y,.008),tip=wallPoint(r,q,y,.061);cylinder(face,plate,.026,M.silver,.026,16);cylinder(plate,tip,.011,M.metal);sphere(...tip,.014,.014,.014,M.silver,10);
    for(let dy of[-.016,.016]){let a=wallPoint(r,q,y+dy,.008),b=wallPoint(r,q,y+dy,.010);cylinder(a,b,.0037,M.dark,.0037,8)}
   }
  }
+
  s.rails.forEach(rail);
  // Merge by material to keep draw calls low for Quest stereo rendering.
  function mergeMeshes(list){let pos=[],nor=[],uv=[];for(let mesh of list){let g=mesh.geometry,ng=g.index?g.toNonIndexed():g;let P=ng.attributes.position,N=ng.attributes.normal,U=ng.attributes.uv;
@@ -561,7 +682,7 @@ function updateWebGL(w,dt,frame){
   let W=w.canvas.clientWidth,H=w.canvas.clientHeight;if(W&&H&&(w.W!==W||w.H!==H)){w.W=W;w.H=H;w.renderer.setSize(W,H,false);w.camera.aspect=W/H;w.camera.updateProjectionMatrix()}
  }
  w.envelope.visible=showEnvelope;w.envelope.scale.set(+$("bodySize").value/1000,1,.3);let zz=mode==="course"?s.z:clamp(s.z+.8,-approachLength(s)+.15,s.d/1000-.15);w.envelope.position.set(s.x,roomFloor(s,zz,s.x)+.012,zz);
- w.renderer.render(w.world,w.camera);if(!vr){$("overlay").innerHTML=(mode==="course"?courseOverlay(s):"内法幅 "+s.w+" mm　×　奥行 "+s.d+" mm")+"<br>目線高さ "+Math.round(eyeHeight()*1000)+" mm"+(performance.now()<noticeUntil?"<br>"+moveNotice:"");drawPlan()}
+ updateDimensions(w,vr);w.renderer.render(w.world,w.camera);if(!vr){$("overlay").innerHTML=(mode==="course"?courseOverlay(s):"内法幅 "+s.w+" mm　×　奥行 "+s.d+" mm")+"<br>目線高さ "+Math.round(eyeHeight()*1000)+" mm"+dimensionOverlay(s)+(performance.now()<noticeUntil?"<br>"+moveNotice:"");drawPlan()}
 }
 function railVR(action){
  const s=S();let r=s.rails.find(x=>x.id===selected);
@@ -573,6 +694,7 @@ function railVR(action){
  if(action==="raildel"){s.rails=s.rails.filter(t=>t.id!==r.id);selected=null}
  else if(action==="pos-"||action==="pos+")r.pos+=action==="pos-"?-100:100;
  else if(action==="height-"||action==="height+")r.height+=action==="height-"?-50:50;
+ else if(action==="top-"||action==="top+")r.topHeight+=action==="top-"?-50:50;
  else if(action==="len-"||action==="len+")r.length+=action==="len-"?-100:100;
  if(action!=="raildel")capRail(r);railUI();updateStats();
 }
@@ -595,13 +717,14 @@ function drawXRDetails(w,btn,text){let s=S();function number(row,label,key,unit,
  if(mode==="corridor"){number(0,"側面扉の数","corridorCount"," 枚",1);number(1,"扉の有効開口","corridorDoor"," mm",50);number(2,"隣室との段差","corridorStep"," mm",10);let d=corridorDoors(s)[s.selectedDoor];option(3,"選択する扉","doorNext",d?(d.side<0?"左":"右")+" "+(Math.floor(d.id/2)+1):"扉なし");option(4,"開閉状態","doorToggle",d?.open?"開いている：閉じる":"閉じている：開く");text(30,652,"操作：扉に近づき、トリガーでも開閉できます。")}
  if(mode==="toilet"){option(0,"扉の方式","doorType",DOOR_TYPE[s.doorType]);option(1,"片開き方向","doorSwing",s.doorSwing==="in"?"内開き":"外開き");option(2,"開閉状態","doorToggle",s.doorOpen?"開いている：閉じる":"閉じている：開く");number(3,"入口の有効開口","door"," mm",50);number(4,"便器中心 左壁から","toiletX"," mm",50);number(5,"背面のすき間","toiletBack"," mm",50)}
  if(mode==="entrance"){number(0,"屋外と土間の段差","extStep"," mm",20);option(1,"外部段差の補助","extAid",AID[s.extAid]);number(2,"外部スロープ長さ","extRamp"," mm",100);number(3,"上がり框の高さ","step"," mm",20);option(4,"框段差の補助","kamachiAid",AID[s.kamachiAid]);number(5,"框スロープ長さ","kamachiRamp"," mm",50)}
- btn(30,716,465,62,"設定を閉じて体感","hide",true);btn(530,716,464,62,"VRを終了","exit");
+ btn(30,716,310,62,"設定を閉じる","hide",true);btn(355,716,310,62,showDims?"寸法を非表示":"寸法を表示","dimensions",showDims);btn(680,716,314,62,"VRを終了","exit");
 }
 
 function xrAction(w,a){let s=S(),c=C();
  if(a==="hide"){w.menuVisible=false;w.menu.visible=false;return}
  if(a==="exit"){w.renderer.xr.getSession()?.end();return}
  if(xrDetailAction(w,a)){}
+ else if(a==="dimensions"){toggleDimensions();w.panelKey="";return}
  else if(a==="home"){home();w.pendingPanel=true}
  else if(a.startsWith("mode:")){$("tabs").querySelector('[data-mode="'+a.slice(5)+'"]').click();xrWall="left";w.pendingPanel=true}
  else if(a==="eye"){eye=eye==="stand"?"chair":"stand";document.querySelectorAll("[data-eye]").forEach(x=>x.classList.toggle("active",x.dataset.eye===eye));$("bodySize").value=eye==="chair"?"650":"450";}
@@ -613,7 +736,7 @@ function xrAction(w,a){let s=S(),c=C();
  normalize();dims();railUI();updateStats();w.panelKey="";
 }
 function drawXRPanel(w){
- let s=S(),r=s.rails.find(r=>r.id===selected),pkey=JSON.stringify([geometryKey(),eye,xrWall,xrType,xrPage,s.selectedDoor]);if(pkey===w.panelKey)return;w.panelKey=pkey;
+ let s=S(),r=s.rails.find(r=>r.id===selected),pkey=JSON.stringify([geometryKey(),eye,xrWall,xrType,xrPage,s.selectedDoor,showDims]);if(pkey===w.panelKey)return;w.panelKey=pkey;
  let c=w.panelCanvas,g=w.panelCtx;g.fillStyle="#15323c";g.fillRect(0,0,c.width,c.height);g.fillStyle="#fff";g.font="bold 39px sans-serif";g.fillText("住宅寸法体感ラボ",30,53);
  g.font="25px sans-serif";g.fillStyle="#c0e5e5";g.fillText(C().title+"　有効幅 "+minWidth()+" mm",30,91);
  let hit=[];function btn(x,y,bw,bh,t,a,active=false){g.fillStyle=active?"#087c83":"#e7eeee";g.fillRect(x,y,bw,bh);g.fillStyle=active?"#fff":"#15323c";g.textAlign="center";g.textBaseline="middle";g.font="bold 24px sans-serif";g.fillText(t,x+bw/2,y+bh/2);hit.push({x,y,bw,bh,a});g.textAlign="left";g.textBaseline="alphabetic"}
@@ -626,9 +749,9 @@ function drawXRPanel(w){
  btn(30,382,230,53,"壁："+(wallNames()[xrWall]||"外側縦壁"),"railwall");btn(280,382,230,53,"種類："+typeJP[xrType],"railtype");btn(530,382,220,53,"手すり追加","railadd",true);btn(770,382,224,53,"選択切替","railnext");
  text(30,477,r?wallNames()[r.wall]+" "+typeJP[r.type]+" ｜ 位置 "+Math.round(r.pos)+" mm":"手すり未選択");btn(730,446,264,46,"選択を削除","raildel");
  text(30,542,"位置 "+(r?Math.round(r.pos):"—")+" mm");btn(350,507,145,52,"−100","pos-");btn(510,507,145,52,"+100","pos+");
- text(30,606,"高さ "+(r?r.height:"—")+" mm");btn(350,571,145,52,"−50","height-");btn(510,571,145,52,"+50","height+");
+ text(30,606,(r?.type==="v"?"最上端": "横上端")+" "+(r?r.height:"—")+" mm");btn(350,571,145,52,"−50","height-");btn(510,571,145,52,"+50","height+");if(r?.type==="l"){text(682,557,"縦最上端 "+r.topHeight+" mm");btn(690,571,145,52,"−50","top-");btn(849,571,145,52,"+50","top+")}
  text(30,670,"長さ "+(r?r.length:"—")+" mm");btn(350,635,145,52,"−100","len-");btn(510,635,145,52,"+100","len+");
- btn(30,716,465,62,"設定を閉じて体感","hide",true);btn(530,716,464,62,"VRを終了","exit");w.hit=hit;w.panelTexture.needsUpdate=true;
+ btn(30,716,310,62,"設定を閉じる","hide",true);btn(355,716,310,62,showDims?"寸法を非表示":"寸法を表示","dimensions",showDims);btn(680,716,314,62,"VRを終了","exit");w.hit=hit;w.panelTexture.needsUpdate=true;
 }
 function placeMenu(w,pose){if(!w.menuVisible)return;const T=w.T, p=pose?.transform?.position,q=pose?.transform?.orientation;
  if(!p||!q){w.pendingPanel=true;return;}
