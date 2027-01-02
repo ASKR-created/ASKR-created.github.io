@@ -17,9 +17,10 @@ const grips={
 // Nominal training dimensions in metres. No structural certification.
 const dims={Frame:{h:1.7,bay:1.829,width:1.219,tread:.45,steps:9,post:.0427,name:'建わく'},Wedge:{h:1.8,bay:1.8,width:1.2,tread:.50,steps:10,post:.0486,name:'支柱'}};
 let weight=10,grip='close',rail='full',harness='none',longBalance=0,fatigue=0,menuResume=false,towerGroup=null,tether=null;
-const dim=()=>dims[type],topHeight=()=>3*dim().h;
+let levels=3,lessonMode='walk',timeLimit=180,remaining=180,anchorPoint=null,hookVisual=null,railTargets=[],swayGroup=null,siteGroup=null,experimentReady=false,testDummy=null,observerExperiment=true;
+const dim=()=>dims[type],topHeight=()=>levels*dim().h;
 const loadLabel=()=>load==='empty'?'空荷':loads[load].name+' '+weight+' kg・'+grips[grip].label;
-const harnessLabel=()=>({none:'なし',loose:'装着・未接続',linked:'装着・接続（仮定）'})[harness];
+const harnessLabel=()=>({none:'なし',loose:'装着・未接続',linked:lessonMode==='harness'||lessonMode==='belt'?'実験用取付設備に接続（仮定）':'手すりに仮接続・強度未確認'})[harness];
 const missingRail=()=>rail==='missing';
 // Ver.8: fictional symptom profiles, independent from diagnoses or actual risk thresholds.
 const profiles={
@@ -50,10 +51,10 @@ let phase='up',fallStyle='stair',fall=null,maxHeight=0,fallCargo=null,edgeRailGr
 const keys=new Set(),clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 function el(tag,label,cls){let n=document.createElement(tag);if(label!=null)n.textContent=label;if(cls)n.className=cls;return n}
 function section(title,description,kicker='職業訓練｜資材運搬'){
- if(vrMode!=='none')exitVR();active=false;keys.clear();$('modal').hidden=false;['hud','actions','pad','msg'].forEach(id=>$(id).classList.add('hidden'));let a=el('article',null,'card');a.append(el('div',kicker,'eyebrow'),el('h2',title),el('p',description));$('modal').replaceChildren(a);return a
+ if(vrMode!=='none')exitVR();$('doubleVision').style.opacity='0';if(renderer)renderer.domElement.style.filter='';active=false;keys.clear();$('modal').hidden=false;['hud','actions','pad','msg'].forEach(id=>$(id).classList.add('hidden'));let a=el('article',null,'card');a.append(el('div',kicker,'eyebrow'),el('h2',title),el('p',description));$('modal').replaceChildren(a);return a
 }
 function btn(a,title,desc,fn,primary=false){let b=el('button',title,'choice'+(primary?' primary':''));if(desc)b.append(el('small',desc));b.onclick=fn;a.append(b);return b}
-function sources(a){let box=el('div','参考資料','source');for(let [name,url] of [['インボックス：足場工事・施工写真','https://www.inbox2012.com/about/'],['石田工業：階段・足場施工写真','https://www.k--ishida.com/2025/07/09/how-to-assemble-wedge-scaffolding-safe-construction-procedures-and-precautions/'],['日鉄建材：枠組足場','https://www.ns-kenzai.co.jp/h2tatewaku.html'],['旭機材：枠組足場・階段枠の規格寸法','https://asahikizai.com/sogo5/book/pdf/84.pdf'],['アルインコ：くさび緊結式足場・支柱規格','https://alinco.co.jp/lease/product/detail/supports/'],['ULU KAS：くさび式アルミ階段規格','https://www.ulukas.jp/product/product01-3/'],['秋田労働局：足場からの墜落・転落防止','https://jsite.mhlw.go.jp/akita-roudoukyoku/content/contents/002686148.pdf'],['厚生労働省：労働安全衛生規則（第564条：足場の組立て等の作業）','https://www.mhlw.go.jp/web/t_doc?dataId=74003000&dataType=0&pageNo=10'],['厚生労働省：階段昇降時などの墜落・転落防止のポイント','https://www.mhlw.go.jp/file/06-Seisakujouhou-11300000-Roudoukijunkyokuanzeneiseibu/syougyou2.pdf#page=60'],['職場のあんぜんサイト：足場上で資材受取り中によろめいた事例','https://anzeninfo.mhlw.go.jp/hiyari/hiy_0299.html']]){let l=el('a',name);l.href=url;l.target='_blank';l.rel='noopener noreferrer';box.append(el('br'),l)}a.append(box)}
+function sources(a){let box=el('div','参考資料','source');for(let [name,url] of [['インボックス：足場工事・施工写真','https://www.inbox2012.com/about/'],['石田工業：階段・足場施工写真','https://www.k--ishida.com/2025/07/09/how-to-assemble-wedge-scaffolding-safe-construction-procedures-and-precautions/'],['日鉄建材：枠組足場','https://www.ns-kenzai.co.jp/h2tatewaku.html'],['旭機材：枠組足場・階段枠の規格寸法','https://asahikizai.com/sogo5/book/pdf/84.pdf'],['アルインコ：くさび緊結式足場・支柱規格','https://alinco.co.jp/lease/product/detail/supports/'],['ULU KAS：くさび式アルミ階段規格','https://www.ulukas.jp/product/product01-3/'],['秋田労働局：足場からの墜落・転落防止','https://jsite.mhlw.go.jp/akita-roudoukyoku/content/contents/002686148.pdf'],['厚生労働省：労働安全衛生規則（第564条：足場の組立て等の作業）','https://www.mhlw.go.jp/web/t_doc?dataId=74003000&dataType=0&pageNo=10'],['厚生労働省：階段昇降時などの墜落・転落防止のポイント','https://www.mhlw.go.jp/file/06-Seisakujouhou-11300000-Roudoukijunkyokuanzeneiseibu/syougyou2.pdf#page=60'],['厚生労働省：墜落制止用器具の安全な使用ガイドライン','https://www.mhlw.go.jp/content/11302000/000473567.pdf'],['職場のあんぜんサイト：足場上で資材受取り中によろめいた事例','https://anzeninfo.mhlw.go.jp/hiyari/hiy_0299.html']]){let l=el('a',name);l.href=url;l.target='_blank';l.rel='noopener noreferrer';box.append(el('br'),l)}a.append(box)}
 function goBack(){if(parent!==window)parent.postMessage({type:'steel-return-lots'},location.origin);else location.assign('../../polytech-bunjo-walk/#map')}
 function selectField(a,title,options,current){
  let row=el('label',null,'condition');row.append(el('strong',title));let input=el('select');for(let [val,label] of options){let o=el('option',label);o.value=val;input.append(o)}input.value=String(current);row.append(input);a.append(row);return input
@@ -62,12 +63,15 @@ function resumeWalk(){if(fall)return;halt();active=true;$('modal').hidden=true;[
 function menu(){
  if(fall&&active)return;menuResume=active&&!fall;halt();let a=section('体験条件','条件変更はここだけで行います。適用すると地上から再開します。','足場｜設定');
  let group=el('div',null,'setting-grid');a.append(group);
+ let modeSelect=selectField(group,'体験モード',[['walk','自由歩行'],['timed','時間内に最上層へ資材運搬'],['harness','フルハーネス落下実験'],['belt','胴ベルト落下実験']],lessonMode);
+ let lv=selectField(group,'足場の層数',[[1,'1層'],[2,'2層'],[3,'3層']],levels),tm=selectField(group,'制限時間（仮想）',[[60,'1分'],[120,'2分'],[180,'3分'],[300,'5分']],timeLimit);
  let ty=selectField(group,'足場の種類',Object.entries(types),type);
  let rr=selectField(group,'手すり',[['full','あり（標準）'],['missing','なし（中段階段外側の一部）'],['deck','なし（2層作業床外側の一部）'],['none','なし（全て撤去・事故状況再現）']],rail);
  let lo=selectField(group,'運搬する資材',Object.entries(loads).map(([k,v])=>[k,k==='empty'?'荷物なし（空荷）':v.name]),load);
  let wt=selectField(group,'資材の質量（仮想）',[3,5,10,15,20,25].map(v=>[v,v+' kg']),weight);
  let gr=selectField(group,'持ち方',Object.entries(grips).map(([k,v])=>[k,v.label]),grip);
- let ha=selectField(group,'フルハーネス型墜落制止用器具',[['none','なし'],['loose','あり・未接続'],['linked','あり・指定取付設備に接続（仮定）']],harness);
+ let ha=selectField(group,'フルハーネス型墜落制止用器具',[['none','なし'],['loose','あり・手すりをクリックして仮接続']],harness);
+ let advanced=el('details');advanced.append(el('summary','詳細条件（安全設備・環境・身体）'));a.append(advanced);let mainGroup=group;group=el('div',null,'setting-grid');advanced.append(group);
  let fs=selectField(group,'姿勢を崩した場合',[['stair','転倒・転落・墜落を再現'],['stop','危険予知：転落前に自動停止']],fallStyle==='stop'?'stop':'stair');
  let mr=selectField(group,'中桟',[['true','あり'],['false','なし']],String(midrail));let tb=selectField(group,'幅木',[['true','あり'],['false','なし']],String(toeboard));
  let fr=selectField(group,'作業床',[['normal','標準'],['gap','2層：布板1枚欠落'],['loose','2層：布板の固定不良（模式）']],floorRisk);
@@ -76,17 +80,16 @@ function menu(){
  let li=selectField(group,'時間帯',[['day','昼'],['night','夜間']],lighting);
  let ob=selectField(group,'整理整頓',[['false','障害物なし'],['true','1層：通路に資材']],String(obstacles));
  let dr=selectField(group,'上層からの落下物',[['false','なし'],['true','落下物の危険を再現']],String(fallingObjects));
- a.append(el('h3','身体・健康状態（仮想）'));let hg=el('div',null,'setting-grid');a.append(hg);let hs={};
+ advanced.append(el('h3','身体・健康状態（仮想）'));let hg=el('div',null,'setting-grid');advanced.append(hg);let hs={};
  for(let [k,p] of Object.entries(profiles))hs[k]=selectField(hg,p.label,[[0,'なし'],[1,'軽度'],[2,'中度'],[3,'重度']],health[k]);
- a.append(el('p','身体状態は複数選択できます。病名・血圧値・飲酒量と症状の強さは対応付けません。血圧が高いだけではふらつくとは限らず、症状のある場面の模式的再現です。体調不良時は実作業を中止して報告することを学びます。','warn small'));
+ a.append(el('p','身体状態は複数選択できます。酩酊時のぼけ・二重像・ふらつきには個人差があり、この仮想表現は医学的な再現ではありません。病名・血圧値・飲酒量と症状の強さは対応付けません。血圧が高いだけではふらつくとは限らず、症状のある場面の模式的再現です。体調不良時は実作業を中止して報告することを学びます。','warn small'));
  let label=el('label',null,'small'),ck=el('input');ck.type='checkbox';ck.checked=reduce;label.append(ck,document.createTextNode(' 画面の揺れを抑える（VR落下時は暗転を優先）'));hg.append(label);
- let sync=()=>{wt.disabled=gr.disabled=lo.value==='empty'};lo.onchange=sync;sync();
+ let sync=()=>{let exp=['harness','belt'].includes(modeSelect.value);tm.disabled=modeSelect.value!=='timed';if(modeSelect.value==='timed'&&lo.value==='empty')lo.value='box';wt.disabled=gr.disabled=lo.value==='empty'||exp;lo.disabled=ha.disabled=rr.disabled=exp;};lo.onchange=modeSelect.onchange=sync;sync();
  a.append(el('p','VRは座位または十分に障害物のない場所で、実際に歩かずスティックや視線で操作してください。気分が悪くなったら中止します。','warn small'));
  a.append(el('p','質量・持ち方・重心は仮想比較用。表示値は安全限界ではありません。代表規格：枠組 H1700／L1829／幅1219 mm、くさび H1800／L1800／幅1200 mm。手すりなし・未接続は不安全状態の学習用です。接続時も落下距離や取付設備などの条件により結果は異なります。','warn small'));
- btn(a,'条件を適用して地上から開始',null,()=>{let change=type!==ty.value;type=ty.value;rail=rr.value;load=lo.value;weight=Number(wt.value);grip=gr.value;harness=ha.value;fallStyle=fs.value;reduce=ck.checked;midrail=mr.value==='true';toeboard=tb.value==='true';floorRisk=fr.value;weather=we.value;wind=wi.value;lighting=li.value;obstacles=ob.value==='true';fallingObjects=dr.value==='true';health=Object.fromEntries(Object.entries(hs).map(([k,v])=>[k,Number(v.value)]));if(change)makeRoute();swCache=null;if(render3)buildTower();start(load)},true);
+ btn(a,'条件を適用して地上から開始',null,()=>{let change=type!==ty.value||levels!==Number(lv.value);levels=Number(lv.value);lessonMode=modeSelect.value;timeLimit=Number(tm.value);type=ty.value;rail=rr.value;load=lo.value;weight=Number(wt.value);grip=gr.value;harness=ha.value;fallStyle=fs.value;reduce=ck.checked;midrail=mr.value==='true';toeboard=tb.value==='true';floorRisk=fr.value;weather=we.value;wind=wi.value;lighting=li.value;obstacles=ob.value==='true';fallingObjects=dr.value==='true';health=Object.fromEntries(Object.entries(hs).map(([k,v])=>[k,Number(v.value)]));if(lessonMode==='harness'||lessonMode==='belt'){load='empty';harness='linked';rail='full';fallStyle='stair';floorRisk='normal';fallingObjects=false}else if(harness==='linked')harness='loose';if(levels<2){floorRisk='normal';if(rail==='deck'||rail==='missing')rail='full';fallingObjects=false}if(change)makeRoute();swCache=null;if(render3)buildTower();start(load)},true);
  if(menuResume)btn(a,'変更せず歩行に戻る',null,resumeWalk);
- btn(a,'危険箇所の短縮教材を開く',null,()=>location.assign('./?lesson=1'));
- btn(a,'分譲地に戻る',null,goBack);sources(a)
+ btn(a,'分譲地に戻る',null,goBack);let refs=el('details');refs.append(el('summary','参考資料・関連教材'));a.append(refs);btn(refs,'危険箇所の短縮教材',null,()=>location.assign('./?lesson=1'));sources(refs)
 }
 function choose(){menu()}
 // Continuous, meter-scale world. Every floor and landing uses the same bounds as the render mesh.
@@ -98,11 +101,11 @@ function makeRoute(){
  site=siteLayout();surfaces=[];stairs=[];
  const rect=(id,x0,x1,z0,z1,y,level,kind)=>{let s={id,x0,x1,z0,z1,y,level,kind};surfaces.push(s);return s};
  rect('ground',workEnd-w-3.5,right+4.5,front-5,returnEnd+3,0,0,'ground');
- for(let lev=1;lev<=3;lev++){
+ for(let lev=1;lev<=levels;lev++){
   let y=lev*d.h;rect('main'+lev,geo.outer,right,0,w,y,lev,'deck');rect('return'+lev,geo.outer,workEnd,w,returnEnd,y,lev,'deck');
   let atLeft=lev!==2;rect('land'+lev,atLeft?left:r,atLeft?l:right,front,0,y,lev,'landing')
  }
- for(let i=0;i<3;i++){let z=i===1?z2:z1,startX=i===1?l:r,endX=i===1?r:l;
+ for(let i=0;i<levels;i++){let z=i===1?z2:z1,startX=i===1?l:r,endX=i===1?r:l;
   let st=rect('stair'+i,l,r,z-d.tread/2,z+d.tread/2,i*d.h,i,'stair');Object.assign(st,{i,startX,endX,z,rise:d.h,sign:Math.sign(endX-startX),length:d.bay});stairs.push(st)}
  dropPoint={x:workEnd+.65,y:topHeight(),z:w*.55}; 
 }
@@ -158,34 +161,36 @@ function moveTry(vx,vz,dt){
  player.x=xx;player.z=zz;player.y=hit.y;player.surface=hit.s;return true
 }
 function start(k){
- load=k;active=true;held=k!=='empty';reached=false;done=false;phase='up';fall=null;fallSeed=null;maxHeight=0;dist=balance=longBalance=fatigue=peak=unstable=pauses=elapsed=walkTime=0;movePrev=false;resultReason='';keys.clear();view='first';lookYaw=Math.PI;lookPitch=-.16;player={x:site.x1+1.15,y:0,z:geo.z1,surface:surfaces[0]};visited=new Set([0]);motion={x:0,z:0};resetMotion();$('modal').hidden=true;
+ load=k;active=true;held=k!=='empty';reached=false;done=false;phase='up';fall=null;fallSeed=null;maxHeight=0;dist=balance=longBalance=fatigue=peak=unstable=pauses=elapsed=walkTime=0;movePrev=false;resultReason='';keys.clear();view='first';lookYaw=Math.PI;lookPitch=-.16;player={x:site.x1+1.15,y:0,z:geo.z1,surface:surfaces[0]};visited=new Set([0]);motion={x:0,z:0};resetMotion();remaining=timeLimit;anchorPoint=null;observerExperiment=true;experimentReady=['harness','belt'].includes(lessonMode);if(experimentReady){harness='linked';player={x:dropPoint.x,y:topHeight(),z:.20,surface:surfaces.find(s=>s.id==='main'+levels)};anchorPoint={x:player.x,y:player.y+1.65,z:.05,verified:true};visited=new Set([0,levels]);maxHeight=player.y;lookYaw=-Math.PI/2;lookPitch=-.20}else if(harness==='linked')harness='loose';$('modal').hidden=true;
  ['hud','actions','pad','msg'].forEach(id=>$(id).classList.remove('hidden'));$('kind').textContent=types[type];$('mode').textContent=render3?'一人称3D・自由歩行':'一人称簡易表示（WebGL非対応）';$('phone').disabled=!render3;$('quest').disabled=!render3||!vrSupport;$('fallShade').style.opacity=0;syncModel();updateHUD()
 }
 function canMove(){return active&&!fall}
 function nearDrop(){return player.y>topHeight()-.12&&Math.hypot(player.x-dropPoint.x,player.z-dropPoint.z)<.85}
 function handleInteract(){
  if(!active||fall)return;
- if(nearDrop()&&held){done=true;held=false;balance=longBalance=unstable=0;keys.clear();vrTravel=false;syncModel();updateHUD()}
- else if(visited.has(3)&&player.y<.01&&!held){finish('往復昇降完了','地上から最上層まで歩き、地上へ戻りました。実際の作業では計画された昇降設備と適切な荷揚げ方法を使用します。')}
+ if(experimentReady){experimentReady=false;beginFall('edge',{x:0,z:-1});return}
+ if(nearDrop()&&held){done=true;held=false;if(lessonMode==='timed'){finish('資材運搬完了','残り '+Math.ceil(remaining)+' 秒。安全な作業方法を優先し、危険時は中止・報告することが重要です。');return}balance=longBalance=unstable=0;keys.clear();vrTravel=false;syncModel();updateHUD()}
+ else if(visited.has(levels)&&player.y<.01&&!held){finish('往復昇降完了','地上から最上層まで歩き、地上へ戻りました。実際の作業では計画された昇降設備と適切な荷揚げ方法を使用します。')}
 }
 function fallPoint(){return fall?fall.visual:currentPoint()}
 function updateHUD(){
  let p=fallPoint(),mag=Math.max(Math.abs(balance),Math.abs(longBalance)),current=player.surface;
- $('height').textContent=Math.max(0,p.y).toFixed(2);$('max').textContent=topHeight().toFixed(2);$('progress').style.width=(Math.max(0,visited.size-1)/3*100).toFixed(1)+'%';$('needle').style.left=(50+balance*48).toFixed(1)+'%';$('foreNeedle').style.left=(50+longBalance*48).toFixed(1)+'%';
+ $('height').textContent=Math.max(0,p.y).toFixed(2);$('max').textContent=topHeight().toFixed(2);$('progress').style.width=(Math.max(0,Math.min(1,player.y/topHeight()))*100).toFixed(1)+'%';$('needle').style.left=(50+balance*48).toFixed(1)+'%';$('foreNeedle').style.left=(50+longBalance*48).toFixed(1)+'%';
  $('route').textContent=fall?'仮想の落下':current?.kind==='stair'?'階段・自由昇降':current?.level?current.level+'層｜作業床を自由に移動':'地上｜足場の入口';
  $('load').textContent=done?'荷下ろし済み・空荷':loadLabel();$('equipment').textContent='手すり：'+(rail==='full'?'あり':rail==='none'?'全てなし（事故再現）':'一部なし')+'｜ハーネス：'+harnessLabel();
  $('conditions').textContent='身体：'+healthText()+'｜'+({dry:'乾燥',rain:'雨',snow:'雪',ice:'凍結'})[weather]+(wind==='strong'?'・強風':'')+(lighting==='night'?'・夜間':'')+(floorRisk!=='normal'?'・布板異常':'')+(obstacles?'・障害物':'')+(fallingObjects?'・落下物':'')+(!midrail?'・中桟なし':'')+(!toeboard?'・幅木なし':'');$('moveMode').textContent=crouchNow?'しゃがみ':runNow?'走行（不安全）':leanNow?'身を乗り出す':'通常歩行';
  $('dims').textContent='層高 '+dim().h.toFixed(2)+' m ・階段幅 '+(dim().tread*1000).toFixed(0)+' mm';
  $('state').textContent=fall?(fall.contact?'接触・停止':'落下の再現中'):mag>.67?'危険：バランスが崩れています':nearDrop()&&held?'荷受け場所に到着':current?.kind==='stair'?'階段上':current?.level?current.level+'層の作業床':'地上・昇降口';
  $('state').className=fall||mag>.67?'danger':mag>.38?'warn':'';
- let msg=fall?(fall.contact?'落下動作が停止しました。':'仮想の落下を表示中。'):mag>.67?'ふらつきが大きい。移動を止め、運搬方法を見直しましょう。':nearDrop()&&held?'荷受け場所です。荷下ろしできます。':visited.has(3)&&player.y<.01&&!held?'地上へ戻りました。続けて歩くか体験を終了できます。':'自由歩行：WASD / 方向ボタン、ドラッグで視点移動。';
+ let msg=fall?(fall.contact?'落下動作が停止しました。':'仮想の落下を表示中。'):mag>.67?'ふらつきが大きい。移動を止め、運搬方法を見直しましょう。':nearDrop()&&held?'荷受け場所です。荷下ろしできます。':visited.has(levels)&&player.y<.01&&!held?'地上へ戻りました。続けて歩くか体験を終了できます。':'自由歩行：WASD / 方向ボタン、ドラッグで視点移動。';
  if(!fall&&rail==='none')msg='全ての手すりを撤去した事故状況の再現です。現場では立入を中止します。';
  if(!fall&&rail==='missing'&&current?.i===1)msg='外側手すり欠落。現場では立入を中止し責任者に報告します。';
  if(!fall&&rail==='deck'&&current?.id==='main2'&&player.x<geo.workEnd+dim().bay)msg='作業床端部の手すり欠落。現場では立入を中止します。';
+ if(!fall&&harness==='linked'&&anchorPoint&&!anchorPoint.verified)msg='手すり仮接続：取付強度未確認。墜落制止を保証しません。もう一度クリックで解除。';
  if(!fall&&held&&current?.kind==='stair'&&loads[load].width>dim().tread+.015&&rail==='full')msg='資材幅が階段幅を超えています。現場では無理に通行せず運搬方法を変更します。';
- if(!fall&&(!midrail||!toeboard))msg='中桟・幅木の欠落は危険です。手すりがあっても現場では立入を中止します。';if(!fall&&healthText()!=='通常'&&mag<.67&&!runNow)msg='体調不良の仮想再現。現場では作業を中止し、責任者に報告します。';if(!fall&&runNow)msg='走行は不安全行動です。急停止・急旋回で姿勢が崩れやすくなります。';if(!fall&&dropEvent&&!dropEvent.hit)msg='上層から落下物！ 作業を停止し危険区域から退避・報告。';if($('msg').textContent!==msg)$('msg').textContent=msg;
- let canAct=!fall&&(nearDrop()&&held||visited.has(3)&&player.y<.01&&!held);
- $('interact').classList.toggle('hidden',!canAct);$('interact').disabled=!canAct;$('interact').textContent=held?'荷物を下ろす':'往復体験を終了';
+ if(!fall&&(!midrail||!toeboard))msg='中桟・幅木の欠落は危険です。手すりがあっても現場では立入を中止します。';if(!fall&&healthText()!=='通常'&&mag<.67&&!runNow)msg='体調不良の仮想再現。現場では作業を中止し、責任者に報告します。';if(!fall&&runNow)msg='走行は不安全行動です。急停止・急旋回で姿勢が崩れやすくなります。';if(!fall&&dropEvent&&!dropEvent.hit)msg='上層から落下物！ 作業を停止し危険区域から退避・報告。';if(experimentReady)msg='実験用の仮想取付設備に接続。落下実験開始を押して比較します。';else if(lessonMode==='timed')msg='残り '+Math.ceil(remaining)+' 秒｜'+msg;if($('msg').textContent!==msg)$('msg').textContent=msg;
+ let canAct=!fall&&(experimentReady||nearDrop()&&held||visited.has(levels)&&player.y<.01&&!held);
+ $('interact').classList.toggle('hidden',!canAct);$('interact').disabled=!canAct;$('interact').textContent=experimentReady?'落下実験開始':held?'荷物を下ろす':'往復体験を終了';$('timer').textContent=lessonMode==='timed'?'残り '+Math.ceil(remaining)+' 秒':experimentReady?'落下実験：'+(lessonMode==='belt'?'胴ベルト':'フルハーネス'):'';
  $('pad').classList.toggle('hidden',!canMove());$('reset').disabled=!!fall;$('stop').disabled=!!fall;$('phone').disabled=!render3||!!fall;$('quest').disabled=!render3||!vrSupport||!!fall
 }
 const pressed=k=>keys.has(k)||vrInput.has(k);
@@ -197,7 +202,7 @@ function travelYaw(){
 }
 function simulate(dt){
  if(!active)return;if(fall){stepFall(dt);return}
- simClock+=dt;tripCooldown=Math.max(0,tripCooldown-dt);
+ simClock+=dt;if(experimentReady){updateHUD();return}if(lessonMode==='timed'){remaining=Math.max(0,remaining-dt);if(remaining<=0){finish('制限時間終了','無理に急がず、運搬を中止して安全な方法を見直しましょう。');return}}tripCooldown=Math.max(0,tripCooldown-dt);
  if(pressed('tl'))lookYaw-=dt*1.8;if(pressed('tr'))lookYaw+=dt*1.8;
  let f=(pressed('w')?1:0)-(pressed('s')?1:0),side=(pressed('d')?1:0)-(pressed('a')?1:0),cor=(pressed('e')?1:0)-(pressed('q')?1:0),moving=!!(f||side),m=massModel(),p=player.surface,stair=p?.kind==='stair',yaw=travelYaw(),norm=Math.max(1,Math.hypot(f,side)),eff=healthEffect();
  crouchNow=pressed('c')||vrCrouch;leanNow=pressed('f');runNow=(pressed('shift')||vrRun)&&!crouchNow&&moving;
@@ -218,8 +223,9 @@ function simulate(dt){
  let fore=(moving?(m.sz/.115+.32*m.scale*m.obsc*(stair?1:0)+widthPenalty+.12*fatigue+.10*m.scale*Math.sin(elapsed*2.8))*(stair?1.18:1)*assist:0)+foreSway+(leanNow?.62:0)+(runNow?.15:0)+clamp(-(Math.cos(yaw)*accelX+Math.sin(yaw)*accelZ)*.055,-.35,.42);
  if(crouchNow){lat*=.75;fore*=.75}
  balance+=dt*((lat-balance)*1.8+cor*1.50);longBalance+=dt*((fore-longBalance)*1.65-Math.abs(cor)*.10);
+ if(anchorPoint&&!anchorPoint.verified&&Math.hypot(player.x-anchorPoint.x,player.y+1.25-anchorPoint.y,player.z-anchorPoint.z)>1.9){anchorPoint=null;harness='loose'}
  motion={x:velocity.x,z:velocity.z};let vmax=Math.hypot(velocity.x,velocity.z);if(vmax>.025){let actual=moveTry(velocity.x,velocity.z,dt);if(fall||!active)return;if(actual){walkTime+=dt;dist+=vmax*dt}else{velocity.x*=.5;velocity.z*=.5}}
- movePrev=moving;balance=clamp(balance,-1,1);longBalance=clamp(longBalance,-1,1);let mag=Math.hypot(balance,longBalance*.9);peak=Math.max(peak,Math.min(1,mag));maxHeight=Math.max(maxHeight,player.y);if(player.surface.kind!=='stair')visited.add(player.surface.level);if(player.y>topHeight()-.03)visited.add(3);
+ movePrev=moving;balance=clamp(balance,-1,1);longBalance=clamp(longBalance,-1,1);let mag=Math.hypot(balance,longBalance*.9);peak=Math.max(peak,Math.min(1,mag));maxHeight=Math.max(maxHeight,player.y);if(player.surface.kind!=='stair')visited.add(player.surface.level);if(player.y>topHeight()-.03)visited.add(levels);
  unstable=mag>.92&&(moving||leanNow||eff.lat>.4)?unstable+dt:Math.max(0,unstable-dt*2);
  if(unstable>.55){beginFall();return}
  // Illustrative overhead falling item, triggered once in an exposed section of level 1.
@@ -231,23 +237,23 @@ function beginFall(forceKind=null,vec=null){
  if(fallStyle==='stop'){finish('ヒヤリ・ハット：姿勢が不安定','危険な状態を検出し、体験を停止しました。責任者と作業方法を見直しましょう。');return}
  const p=currentPoint(),s=player.surface,yaw=travelYaw(),sideX=-Math.sin(yaw)*Math.sign(balance),sideZ=Math.cos(yaw)*Math.sign(balance);
  let kind=forceKind||(openEdge(s,player.x,player.z-.14)&&sideZ<-.3&&Math.abs(balance)>.45?'edge':s.kind==='stair'?'stair':'landing');
- if(kind==='edge'&&harness==='linked'&&player.y>1.55)kind='arrest';
+ if(kind==='edge'&&harness==='linked'&&anchorPoint?.verified)kind='arrest';
  let direction=kind==='stair'?(s.sign>0?Math.PI:0):vec&&Math.hypot(vec.x,vec.z)>.001?Math.atan2(vec.z,vec.x):Math.abs(balance)>.45?Math.atan2(sideZ,sideX):yaw;
  fallSeed={kind,origin:{x:p.x,y:p.y,z:p.z},surface:s,dir:direction,yaw,hadLoad:held&&load!=='empty'};
  createFall(fallSeed)
 }
 function createFall(seed){
- let o=seed.origin;fall={...seed,t:0,visual:{...o},bodyY:o.y+.88,rotation:0,contact:false,contactT:0,toHeight:o.y,fromHeight:o.y,crate:{x:o.x+Math.cos(seed.yaw)*.42,y:o.y+1.08,z:o.z+Math.sin(seed.yaw)*.42,r:0},anchor:{x:o.x,y:o.y+2,z:o.z}};
+ let o=seed.origin;fall={...seed,t:0,visual:{...o},bodyY:o.y+.88,rotation:0,contact:false,contactT:0,toHeight:o.y,fromHeight:o.y,crate:{x:o.x+Math.cos(seed.yaw)*.42,y:o.y+1.08,z:o.z+Math.sin(seed.yaw)*.42,r:0},anchor:anchorPoint?{...anchorPoint}:{x:o.x,y:o.y+2,z:o.z}};
  halt();movePrev=false;held=false;if(render3){syncModel();if(fallCargo&&fall.hadLoad){let spec=loads[load];clearGroup(fallCargo);crate(fallCargo,spec.width,spec.height,spec.depth,[0,0,0]);fallCargo.visible=true}}if(vrMode!=='none'){vrPanel.visible=false;vrReticle.visible=false}updateHUD()
 }
 function stepFall(dt){
  let f=fall,o=f.origin;f.t+=dt;
  if(!f.contact){
   if(f.kind==='edge'||f.kind==='arrest'){
-   let a=clamp(f.t/.32,0,1),air=Math.max(0,f.t-.32),distance=.20*a+.75*air,drop=4.905*air*air,limit=f.kind==='arrest'?.82:o.y;
+   let a=clamp(f.t/.32,0,1),air=Math.max(0,f.t-.32),distance=.20*a+.75*air,drop=4.905*air*air,limit=f.kind==='arrest'?Math.min(o.y,.82):o.y;
    f.visual.x=o.x+Math.cos(f.dir)*distance;f.visual.z=o.z+Math.sin(f.dir)*distance;f.visual.y=Math.max(0,o.y-Math.min(drop,limit));f.bodyY=f.visual.y+.88-.15*a;f.rotation=clamp(f.t/.65,0,1)*1.45;
    f.crate.x=o.x+Math.cos(f.dir)*(distance+.18);f.crate.z=o.z+Math.sin(f.dir)*(distance+.18);f.crate.y=Math.max(loads[load].height/2,o.y+1.0-drop);f.crate.r=f.t*3.4;
-   if(drop>=limit&&air>.05){f.contact=true;f.toHeight=f.visual.y;f.bodyY=f.toHeight+(f.kind==='arrest'?.72:.34);f.rotation=f.kind==='arrest'?.35:1.5}
+   if(drop>=limit&&air>.05){f.contact=true;f.toHeight=f.visual.y;f.bodyY=f.toHeight+(f.kind==='arrest'?.72:.34);f.rotation=f.kind==='arrest'?(lessonMode==='belt'?1.08:.15):1.5}
   }else if(f.kind==='stair'){
    let st=f.surface,travel=.35*f.t+1.7*f.t*f.t,x=o.x+Math.cos(f.dir)*travel,edge=st.startX;
    x=st.sign>0?Math.max(edge,x):Math.min(edge,x);let y=surfaceHeight(st,x),roll=clamp(f.t/.55,0,1);f.visual={x,y,z:o.z};f.bodyY=y+.88*(1-roll)+.34*roll+Math.max(0,Math.sin(f.t*13))*.08*(1-roll);f.rotation=roll*1.48+.10*Math.sin(f.t*10)*roll;
@@ -256,11 +262,11 @@ function stepFall(dt){
   }else{let t=clamp(f.t/.75,0,1);f.visual={...o};f.bodyY=o.y+.88-.54*t*t;f.rotation=t*1.48;f.crate.x=o.x+Math.cos(f.dir)*.24*t;f.crate.z=o.z+Math.sin(f.dir)*.24*t;f.crate.y=o.y+Math.max(loads[load].height/2,1.05-.74*t*t);f.crate.r=t*1.6;if(t===1){f.contact=true;f.toHeight=o.y}}
  }
  if(f.contact){f.contactT+=dt;if(f.hadLoad)f.crate.y=Math.max((f.kind==='arrest'?0:f.toHeight)+loads[load].height/2,f.crate.y-dt*(f.kind==='arrest'?4:1.4));if(vrMode==='none')$('fallShade').style.opacity=Math.min(.50,f.contactT*.40);
-  if(f.contactT>=1.10){let title=f.kind==='arrest'?'仮想墜落制止：接続した器具で停止':f.kind==='edge'?'仮想墜落：足場外へ落下':f.kind==='stair'?'仮想転落：階段を転落':'仮想転倒：作業床・地上';finish(title,'高さの変化 '+Math.max(0,f.fromHeight-f.toHeight).toFixed(2)+' m（模式）。'+(f.kind==='arrest'?'適切な取付設備と落下空間を仮定した制止の再現です。':'実際の傷害を予測するものではありません。')+' 危険箇所への立入や無理な運搬をせず、安全な方法を検討します。');return}}
+  if(f.contactT>=1.10){let title=f.kind==='arrest'?'仮想墜落制止：接続した器具で停止':f.kind==='edge'?'仮想墜落：足場外へ落下':f.kind==='stair'?'仮想転落：階段を転落':'仮想転倒：作業床・地上';finish(title,'高さの変化 '+Math.max(0,f.fromHeight-f.toHeight).toFixed(2)+' m（模式）。'+(f.kind==='arrest'?(lessonMode==='belt'?'胴部で支持される姿勢の模式表現。':'肩・大腿部などに支持が分散する姿勢の模式表現。')+' 適切な取付設備と落下空間を仮定しています。実測の落下距離、荷重、適否判定ではありません。':'実際の傷害を予測するものではありません。')+' 危険箇所への立入や無理な運搬をせず、安全な方法を検討します。');return}}
  updateHUD()
 }
 makeRoute();
-function finish(title,desc){halt();resultReason=title;let a=section(title,desc,'昇降体験｜振り返り'),m=el('div',null,'metrics');for(let [value,label] of [[maxHeight.toFixed(1)+' m','最高到達高さ'],[Math.round(peak*100)+'%','最大ふらつき（模式）'],[pauses+' 回','移動中の停止']]){let n=el('div');n.append(el('strong',value),el('span',label));m.append(n)}a.append(m,el('p','高さ・ふらつき・落下の動きは仮想教材上の模式値で、人体の安定性や実際の安全性・傷害を示すものではありません。','warn small'));a.append(el('p','設定：'+healthText()+'／'+weather+'／'+wind+'／'+floorRisk,'small'));if(fall)btn(a,'落下を一人称でもう一度再現','同じ落下を自分の視点から確認する。',replayFall);btn(a,'同じ条件を地上から体験',null,()=>start(load));btn(a,'メニューで条件を変更',null,menu);sources(a)}
+function finish(title,desc){halt();resultReason=title;let a=section(title,desc,'昇降体験｜振り返り'),m=el('div',null,'metrics');for(let [value,label] of [[maxHeight.toFixed(1)+' m','最高到達高さ'],[Math.round(peak*100)+'%','最大ふらつき（模式）'],[pauses+' 回','移動中の停止']]){let n=el('div');n.append(el('strong',value),el('span',label));m.append(n)}a.append(m,el('p','高さ・ふらつき・落下の動きは仮想教材上の模式値で、人体の安定性や実際の安全性・傷害を示すものではありません。','warn small'));a.append(el('p','設定：'+healthText()+'／'+weather+'／'+wind+'／'+floorRisk,'small'));if(['belt','harness'].includes(lessonMode))a.append(el('p','この実験は姿勢・支持位置の比較用です。胴ベルト型の使用可否を示すものではありません。実物で落下実験を行わないでください。','warn small'));if(lessonMode==='timed')a.append(el('p','残り時間：'+Math.ceil(remaining)+' 秒','small'));if(fall)btn(a,'落下を一人称でもう一度再現','同じ落下を自分の視点から確認する。',replayFall);btn(a,'同じ条件を地上から体験',null,()=>start(load));btn(a,'メニューで条件を変更',null,menu);sources(a)}
 const questions=[
  {q:'荷物を両手で抱えて階段を昇ると、何が起きやすくなりますか？',opts:['足元の確認や手すりの利用がしにくくなり、姿勢が不安定になる','荷物を持つことで姿勢が必ず安定する','足場の構造に違いがあれば危険はなくなる'],correct:0,why:'足元の視認や手すりの利用が難しくなることが危険要因です。'},
  {q:'昇降中に無理な荷物の運搬が必要と分かったら？',opts:['急いで上まで運ぶ','作業を止めて報告し、適切な荷揚げ方法・受渡し方法を検討する','周囲が見えなくても慣れればよい'],correct:1,why:'作業を中止して責任者と方法を検討します。運搬設備や作業計画は現場の条件・資格・法令に応じて選びます。'},
@@ -321,7 +327,7 @@ function plate(g,x0,x1,z0,z1,y,perforated,steel,dark){
 }
 function buildTower(){
  if(towerGroup){scene.remove(towerGroup);clearGroup(towerGroup)}
- towerGroup=new T.Group();const g=new T.Group();edgeRailGroup=new T.Group();deckRailGroup=new T.Group();towerGroup.add(g,edgeRailGroup,deckRailGroup);scene.add(towerGroup);
+ towerGroup=new T.Group();const g=new T.Group();siteGroup=new T.Group();swayGroup=new T.Group();edgeRailGroup=new T.Group();deckRailGroup=new T.Group();towerGroup.add(siteGroup,swayGroup);swayGroup.add(g,edgeRailGroup,deckRailGroup);scene.add(towerGroup);railTargets=[];
  const d=dim(),h=d.h,bay=d.bay,w=d.width,{l,r,z1,z2,land,left,right,front,workEnd,returnEnd,outer,blockMinX,blockMaxX,blockMinZ,blockMaxZ}=geo,top=topHeight(),radius=d.post/2;
  const steel=surface('galv',0xe1e6e7,.49,.41,'galv'),dark=surface('joint',0x8f9b9e,.41,.56,'galv'),deck=surface('nonSlip',0xe0e6e5,.30,.47,'tread'),stripe=mat('mark',0xf5c14b,.05,.62),blue=mat('bluePaint',0x3d6e8d,.05,.58),ground=surface('soil',0xd9cbb1,.0,.97,'soil'),wood=surface('woodGrain',0xd1ae80,.02,.91,'wood'),wall=surface('building',0xe1ddd1,.01,.88,'concrete'),concrete=surface('cement',0xbfc0b7,.01,.9,'concrete'),glass=mat('window',0x557a91,.20,.20),shadow=mat('footplate',0x444a47,.1,.83),anchorMat=mat('lifeline',0xb74330,.25,.56);
  // Worksite entrance, continuous temporary hoarding and retracted double mesh gate.
@@ -362,6 +368,7 @@ function buildTower(){
  for(let z=blockMinZ+.9;z<blockMaxZ-.5;z+=1.8)for(let y=.85;y<bh-1;y+=1.92){box(g,.06,.99,.95,blockMinX-.028,y,z,dark);box(g,.03,.90,.85,blockMinX-.071,y,z,glass);box(g,.034,.91,.028,blockMinX-.09,y,z,steel)}
  // The surrounding scene is deliberately generic, not a copied site photograph.
  for(let i=0;i<4;i++){let x=workEnd-5+i*5,z=-11-i%2;box(g,3.8,2.8,3.4,x,1.4,z,mat('distant'+i,[0xc1c4bd,0xbec8cb,0xb2b5ac,0xd2cbc0][i],0,.93));box(g,4.0,.16,3.6,x,2.86,z,shadow)}
+ for(let child of [...g.children])siteGroup.add(child);
  const xStations=[outer,workEnd,workEnd+bay,workEnd+2*bay,workEnd+3*bay,left,l,r,right],zStations=[w,w+bay,w+2*bay,returnEnd];
  let posts=new Set();
  function post(x,z){
@@ -374,7 +381,7 @@ function buildTower(){
  for(let x of xStations){post(x,0);post(x,w)}
  for(let z of zStations){post(outer,z);post(workEnd,z)}
  for(let x of [left,l,r,right])for(let z of [front,0])post(x,z)
- function railSeg(group,a,b,y,lower=true){if(rail==='none')return;for(let ht of (lower&&midrail?[.5,1.0]:[1.0]))pipe(group,[a[0],y+ht,a[1]],[b[0],y+ht,b[1]],.021,steel,10);const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len>.10&&toeboard){let o=box(group,len,.12,.023,(a[0]+b[0])/2,y+.06,(a[1]+b[1])/2,steel);o.rotation.y=-Math.atan2(dz,dx)}}
+ function railSeg(group,a,b,y,lower=true){if(rail==='none')return;for(let ht of (lower&&midrail?[.5,1.0]:[1.0])){let aa=[a[0],y+ht,a[1]],bb=[b[0],y+ht,b[1]];pipe(group,aa,bb,.021,steel,10);if(ht===1)railTargets.push({a:aa,b:bb,group})}const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len>.10&&toeboard){let o=box(group,len,.12,.023,(a[0]+b[0])/2,y+.06,(a[1]+b[1])/2,steel);o.rotation.y=-Math.atan2(dz,dx)}}
  function brace(a,b,y0,y1,cross=true){pipe(g,[a[0],y0+.12,a[1]],[b[0],y1-.12,b[1]],.0125,steel,8);if(cross)pipe(g,[b[0],y0+.12,b[1]],[a[0],y1-.12,a[1]],.0125,steel,8);for(let j of [a,b]){ball(g,j[0],y1-.12,j[1],.027,.027,.027,dark)}}
  function deckRect(xa,xb,za,zb,y,orient='x'){
   let span=orient==='x'?zb-za:xb-xa,n=Math.ceil(span/.50);
@@ -388,7 +395,7 @@ function buildTower(){
    let sub=new T.Group();plate(sub,-zb+.005,-za-.005,(xa+beg)+.004,(xa+end)-.004,y,deck,steel,dark);sub.rotation.y=Math.PI/2;sub.updateMatrix();for(let o of [...sub.children]){o.applyMatrix4(sub.matrix);g.add(o)}
   }}
  }
- for(let level=1;level<=3;level++){
+ for(let level=1;level<=levels;level++){
   let y=level*h,atLeft=level!==2,access0=atLeft?left:r,access1=atLeft?l:right;
   for(let j=0;j<xStations.length-1;j++){
    let xa=xStations[j],xb=xStations[j+1];deckRect(xa,xb,0,w,y);
@@ -406,7 +413,7 @@ function buildTower(){
   railSeg(g,[outer,0],[outer,w],y);railSeg(g,[outer,returnEnd],[workEnd,returnEnd],y);railSeg(g,[right,0],[right,w],y);
   deckRect(access0,access1,front,0,y);let outerX=atLeft?left:right;railSeg(g,[outerX,front],[outerX,0],y);railSeg(g,[access0,front],[access1,front],y);
   // Close the unused stair lane at the landing edge, leave the entering/leaving openings unobstructed.
-  if(level===3)railSeg(g,[l,front],[l,z1-d.tread/2-.02],y);
+  if(level===levels){if(atLeft)railSeg(g,[l,front],[l,z1-d.tread/2-.02],y);else railSeg(g,[r,z2+d.tread/2+.02],[r,0],y);}
  }
  // Stairs with individual light metal tread plates, thick side stringers and hook brackets.
  for(let st of stairs){
@@ -416,29 +423,29 @@ function buildTower(){
    let zz=z+sg*(d.tread*.50+.018),a=[st.startX,st.y,zz],b=[st.endX,st.y+h,zz],outerSide=i===1&&sg<0;
    let A=new T.Vector3(...a),B=new T.Vector3(...b),v=B.clone().sub(A),stringer=box(g,v.length(),.10,.036,(a[0]+b[0])/2,(a[1]+b[1])/2-.075,zz,steel);stringer.rotation.z=Math.atan2(v.y,v.x);
    if(rail!=='none'){
-    for(let ht of (midrail?[.50,1.0]:[1.0])){for(let [t0,t1,grp] of (outerSide?[[0,.10,g],[.10,.90,edgeRailGroup],[.90,1,g]]:[[0,1,g]])){pipe(grp,[a[0]+v.x*t0,a[1]+h*t0+ht,zz],[a[0]+v.x*t1,a[1]+h*t1+ht,zz],.021,steel,10)}}
+    for(let ht of (midrail?[.50,1.0]:[1.0])){for(let [t0,t1,grp] of (outerSide?[[0,.10,g],[.10,.90,edgeRailGroup],[.90,1,g]]:[[0,1,g]])){let aa=[a[0]+v.x*t0,a[1]+h*t0+ht,zz],bb=[a[0]+v.x*t1,a[1]+h*t1+ht,zz];pipe(grp,aa,bb,.021,steel,10);if(ht===1)railTargets.push({a:aa,b:bb,group:grp})}}
     for(let t of [0,.10,.50,.90,1]){if(!outerSide&&[.10,.90].includes(t))continue;let x=a[0]+v.x*t,y=a[1]+h*t,grp=outerSide&&t===.50?edgeRailGroup:g;pipe(grp,[x,y-.09,zz],[x,y+1.01,zz],.022,steel,10);box(grp,.063,.037,.063,x,y+.51,zz,blue)}
    }
   }
-  if(harness==='linked'){pipe(g,[st.startX,st.y+2,z],[st.endX,st.y+h+2,z],.010,anchorMat);for(let [x,y] of [[st.startX,st.y],[st.endX,st.y+h]]){let zSide=z===z1?0:front;pipe(g,[x,y+.12,zSide],[x,y+2,zSide],.024,dark);pipe(g,[x,y+2,zSide],[x,y+2,z],.024,dark)}}
+
  }
  // Dedicated hazard groups are independently toggled by lesson condition.
  // The selected hazard includes rails only; the deck and stair treads remain in place.
  // Each group is split in the mesh pass to preserve visibility without re-rendering.
  if(obstacles){let a=obstacleRect();for(let n=0;n<3;n++)box(g,a.x1-a.x0,.08,a.z1-a.z0,(a.x0+a.x1)/2,a.y+.04+n*.08,(a.z0+a.z1)/2,wood);box(g,.09,.08,.19,a.x0+.08,a.y+.28,a.z0+.15,dark)}
- let at=dropPoint;box(g,.72,.007,.43,at.x,at.y+.006,at.z,stripe);
+ let at=dropPoint;box(g,.72,.007,.43,at.x,at.y+.006,at.z,stripe);if(['belt','harness'].includes(lessonMode)){pipe(g,[at.x-.48,top,.05],[at.x-.48,top+1.65,.05],.034,anchorMat);pipe(g,[at.x+.48,top,.05],[at.x+.48,top+1.65,.05],.034,anchorMat);pipe(g,[at.x-.48,top+1.65,.05],[at.x+.48,top+1.65,.05],.030,anchorMat);}
  function sign(text1,text2,x,y,z,rot=0){let c=document.createElement('canvas');c.width=256;c.height=128;let q=c.getContext('2d');q.fillStyle='#23564c';q.fillRect(0,0,256,128);q.strokeStyle='#f1e7c8';q.lineWidth=5;q.strokeRect(5,5,246,118);q.fillStyle='white';q.textAlign='center';q.font='bold 31px sans-serif';q.fillText(text1,128,49);q.font='22px sans-serif';q.fillText(text2,128,94);let tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;let m=new T.Mesh(new T.PlaneGeometry(.58,.29),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}));m.position.set(x,y,z);m.rotation.y=rot;g.add(m)}
  // パイロンは足場の周囲を囲い、事故再現時も立入禁止区域を視覚的に示す。
  const coneOrange=mat('trafficCone',0xf06a27,.03,.68),coneWhite=mat('trafficConeBand',0xf4f1dc,.02,.72);
  const conePoints=[[outer-.32,front-.72],[workEnd-.32,front-.72],[left-.34,front-.72],[right+.34,front-.72],[right+.38,w+.55],[right+.38,returnEnd+.46],[workEnd-.30,returnEnd+.46],[outer-.32,returnEnd+.46]];
- for(let [x,z] of conePoints){box(g,.34,.035,.34,x,.018,z,mat('coneBase',0x343638,.02,.9));let c=new T.Mesh(new T.ConeGeometry(.14,.44,12),coneOrange);c.position.set(x,.22,z);g.add(c);let band=new T.Mesh(new T.CylinderGeometry(.115,.125,.055,12),coneWhite);band.position.set(x,.27,z);g.add(band);let top=new T.Mesh(new T.CylinderGeometry(.035,.035,.025,10),coneOrange);top.position.set(x,.46,z);g.add(top)}
- for(let i of [0,1,2,4,6]){let a=conePoints[i],b=conePoints[i+1];if(!b||Math.hypot(a[0]-b[0],a[1]-b[1])>3.1)continue;for(let k=0;k<8;k++){let t=k/8,u=(k+1)/8;pipe(g,[a[0]+(b[0]-a[0])*t,.43,a[1]+(b[1]-a[1])*t],[a[0]+(b[0]-a[0])*u,.43,a[1]+(b[1]-a[1])*u],.018,k%2?dark:stripe,6)}}
+ for(let [x,z] of conePoints){box(siteGroup,.36,.038,.36,x,.019,z,mat('coneBase',0x343638,.02,.9));let profile=[[.146,.038],[.144,.065],[.105,.235],[.084,.335],[.026,.66],[.016,.69]];for(let i=0;i<profile.length-1;i++){let [rb,y0]=profile[i],[rt,y1]=profile[i+1];let c=new T.Mesh(new T.CylinderGeometry(rt,rb,y1-y0,24,1,false),i===2?coneWhite:coneOrange);c.position.set(x,(y0+y1)/2,z);siteGroup.add(c)}}
+ for(let i of [0,1,2,4,6]){let a=conePoints[i],b=conePoints[i+1];if(!b||Math.hypot(a[0]-b[0],a[1]-b[1])>3.1)continue;for(let k=0;k<8;k++){let t=k/8,u=(k+1)/8;pipe(siteGroup,[a[0]+(b[0]-a[0])*t,.43,a[1]+(b[1]-a[1])*t],[a[0]+(b[0]-a[0])*u,.43,a[1]+(b[1]-a[1])*u],.018,k%2?dark:stripe,6)}}
  sign('昇降口','階段を使用',r+.22,1.14,z1+.24,Math.PI/2);
- for(let lev=1;lev<=3;lev++)sign(lev+'層','作業床',lev===2?r+.22:l-.22,lev*h+1.34,.10,Math.PI);
+ for(let lev=1;lev<=levels;lev++)sign(lev+'層','作業床',lev===2?r+.22:l-.22,lev*h+1.34,.10,Math.PI);
  sign('荷受け場所','最上層 '+top.toFixed(2)+'m',at.x,top+1.37,w+.12,Math.PI);
  // Batching keeps standalone draw calls low on phones and Quest.
- batchTower(g);batchTower(edgeRailGroup);batchTower(deckRailGroup);edgeRailGroup.visible=rail!=='missing'&&rail!=='none';deckRailGroup.visible=rail!=='deck'&&rail!=='none';
- for(let o of g.children)if(o.isMesh&&!o.material.isMeshBasicMaterial){o.castShadow=true;o.receiveShadow=true}
+ batchTower(siteGroup);batchTower(g);batchTower(edgeRailGroup);batchTower(deckRailGroup);edgeRailGroup.visible=rail!=='missing'&&rail!=='none';deckRailGroup.visible=rail!=='deck'&&rail!=='none';
+ for(let o of [...g.children,...siteGroup.children])if(o.isMesh&&!o.material.isMeshBasicMaterial){o.castShadow=true;o.receiveShadow=true}
  if(renderer?.shadowMap){renderer.shadowMap.needsUpdate=true}setupEffects();
 }
 function setupEffects(){if(!scene||!T)return;if(weatherFX){scene.remove(weatherFX);weatherFX.geometry.dispose();weatherFX.material.dispose();weatherFX=null}if(dropMesh){scene.remove(dropMesh);dropMesh.geometry.dispose();dropMesh.material.dispose();dropMesh=null}if(weather==='rain'||weather==='snow'){let pos=new Float32Array(240*3);for(let i=0;i<240;i++){pos[i*3]=(Math.random()-.5)*16;pos[i*3+1]=Math.random()*8;pos[i*3+2]=(Math.random()-.5)*16}let geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));weatherFX=new T.Points(geo,new T.PointsMaterial({color:weather==='snow'?0xffffff:0xacc8dc,size:weather==='snow'?.045:.026,transparent:true,opacity:.75}));weatherFX.frustumCulled=false;scene.add(weatherFX)}if(fallingObjects){dropMesh=new T.Mesh(new T.BoxGeometry(.22,.11,.15),new T.MeshStandardMaterial({color:0x8a6748,roughness:.8}));dropMesh.visible=false;scene.add(dropMesh)}}
@@ -466,7 +473,7 @@ function syncModel(){
 }
 function resize(){let w=innerWidth,h=innerHeight;diagram.width=Math.round(w*Math.min(devicePixelRatio,1.5));diagram.height=Math.round(h*Math.min(devicePixelRatio,1.5));if(render3){camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);if(vrMode==='none')renderer.setViewport(0,0,w,h)}}
 function replayFall(){
- if(!fallSeed)return;active=true;view='first';$('modal').hidden=true;['hud','actions','msg'].forEach(id=>$(id).classList.remove('hidden'));$('fallShade').style.opacity=0;createFall(fallSeed)
+ if(!fallSeed)return;observerExperiment=false;active=true;view='first';$('modal').hidden=true;['hud','actions','msg'].forEach(id=>$(id).classList.remove('hidden'));$('fallShade').style.opacity=0;createFall(fallSeed)
 }
 let firstFeet=null,vrVeil=null;
 function makeFeet(){
@@ -477,9 +484,11 @@ function setBody(p,yaw,bob=0){
  if(!render3)return;avatar.visible=false;firstCargo.visible=!fall&&active;firstCargo.position.set(p.x,p.y+(crouchNow&&vrMode==='none'?1.08:1.60)+bob*.4,p.z);firstCargo.rotation.set(longBalance*.09,-yaw-Math.PI/2,-balance*.13,'YXZ');
  if(firstFeet){firstFeet.visible=active&&!fall;firstFeet.position.set(p.x,p.y,p.z);firstFeet.rotation.y=-yaw-Math.PI/2;for(let [i,g] of firstFeet.children.entries()){let swing=movePrev?Math.sin(walkTime*9+i*Math.PI):0;g.position.z=swing*.06;g.position.y=Math.max(0,swing)*.028}}
 }
+function drawDummy(f){if(!testDummy||testDummy.userData.mode!==lessonMode){if(testDummy){scene.remove(testDummy);clearGroup(testDummy)}testDummy=new T.Group();testDummy.userData.mode=lessonMode;scene.add(testDummy);let suit=mat('dummySuit',0x697b89,.02,.8),skin=mat('dummyHead',0xd9b386,0,.8),web=mat('dummyWeb',0xf39126,0,.7),helmet=mat('dummyHelmet',0xf5d449,0,.6);ball(testDummy,0,.73,0,.105,.13,.10,skin);ball(testDummy,0,.82,0,.13,.075,.13,helmet);box(testDummy,.31,.42,.20,0,.39,0,suit);for(let side of [-1,1]){pipe(testDummy,[side*.17,.54,0],[side*.24,.14,.04],.053,suit,10);pipe(testDummy,[side*.085,.18,0],[side*.095,-.44,0],.066,suit,10);box(testDummy,.15,.11,.21,side*.095,-.48,.04,mat('dummyBoot',0x292d30,0,.8));if(lessonMode==='harness'){pipe(testDummy,[side*.12,.60,.115],[side*.08,.19,.115],.018,web);pipe(testDummy,[side*.12,.60,-.115],[side*.08,.19,-.115],.018,web);let ring=new T.Mesh(new T.TorusGeometry(.073,.015,8,20),web);ring.rotation.x=Math.PI/2;ring.position.set(side*.09,.04,0);testDummy.add(ring)}}box(testDummy,.34,.055,.23,0,.17,0,web)}testDummy.visible=true;testDummy.position.set(f.visual.x,f.bodyY-.36,f.visual.z);testDummy.rotation.set(f.rotation*.72,0,0);camera.position.set(f.origin.x+2.6,f.origin.y+1.25,f.origin.z-3.0);camera.up.set(0,1,0);camera.lookAt(f.visual.x,f.bodyY+.1,f.visual.z);renderer.render(scene,camera)}
 function drawFall3(dt){
  let f=fall,tilt=Math.min(1,f.rotation/1.48),ux=Math.cos(f.dir),uz=Math.sin(f.dir);
  avatar.visible=false;firstCargo.visible=false;if(firstFeet)firstFeet.visible=false;
+ if(['harness','belt'].includes(lessonMode)&&observerExperiment&&vrMode==='none'){drawDummy(f);return}if(testDummy)testDummy.visible=false;
  if(fallCargo){fallCargo.visible=f.hadLoad;fallCargo.position.set(f.crate.x,f.crate.y,f.crate.z);fallCargo.rotation.set(f.crate.r*.67,f.crate.r*.21,f.crate.r)}
  let eyeY=f.bodyY+.64*(1-tilt)+.09,eyeX=f.visual.x+ux*.16*tilt,eyeZ=f.visual.z+uz*.16*tilt;
  if(vrMode!=='none'){
@@ -494,12 +503,12 @@ function drawFall3(dt){
 }
 function renderStereo(){stereo.update(camera);let w=innerWidth,h=innerHeight;renderer.setScissorTest(true);renderer.setViewport(0,0,w/2,h);renderer.setScissor(0,0,w/2,h);renderer.render(scene,stereo.cameraL);renderer.setViewport(w/2,0,w/2,h);renderer.setScissor(w/2,0,w/2,h);renderer.render(scene,stereo.cameraR);renderer.setScissorTest(false)}
 function draw3(dt){
- if(!render3)return;if(fall){drawFall3(dt);return}let p=currentPoint();if(vrVeil)vrVeil.visible=false;
+ if(!render3)return;updateSway();updateHook();if(!fall&&testDummy)testDummy.visible=false;if(fall){$('doubleVision').style.opacity='0';renderer.domElement.style.filter='';drawFall3(dt);return}let p=currentPoint();if(vrVeil)vrVeil.visible=false;
  updateEffects(dt,p);let ux=Math.cos(lookYaw),uz=Math.sin(lookYaw),bob=reduce||!movePrev?0:Math.sin(walkTime*(runNow?16:11))*(runNow?.033:.018);
  setBody(p,vrMode==='none'?lookYaw:travelYaw(),bob);
- if(vrMode!=='none'){drawVR(dt,p,ux,uz);return}
- let roll=reduce?0:balance*.16,offset=reduce?0:balance*.055,pi=clamp(lookPitch-(reduce?0:longBalance*.17),-1.36,1.26),ey=p.y+(crouchNow?1.08:1.60)+bob;
- camera.position.set(p.x-uz*offset,ey,p.z+ux*offset);camera.up.set(-uz*Math.sin(roll),Math.cos(roll),ux*Math.sin(roll));camera.lookAt(camera.position.x+ux*Math.cos(pi),ey+Math.sin(pi),camera.position.z+uz*Math.cos(pi));renderer.render(scene,camera);$('visionShade').style.opacity=String(reduce?0:Math.min(.65,healthEffect().vision*.55));
+ if(vrMode!=='none'){$('doubleVision').style.opacity='0';renderer.domElement.style.filter='';drawVR(dt,p,ux,uz);return}
+ let alc=reduce?0:health.alcohol/3,roll=reduce?0:balance*.16+alc*.085*Math.sin(simClock*1.6),offset=reduce?0:balance*.055+alc*.035*Math.sin(simClock*2.3),pi=clamp(lookPitch-(reduce?0:longBalance*.17)+alc*.045*Math.sin(simClock*2.1),-1.36,1.26),ey=p.y+(crouchNow?1.08:1.60)+bob;
+ camera.position.set(p.x-uz*offset,ey,p.z+ux*offset);camera.up.set(-uz*Math.sin(roll),Math.cos(roll),ux*Math.sin(roll));camera.lookAt(camera.position.x+ux*Math.cos(pi),ey+Math.sin(pi),camera.position.z+uz*Math.cos(pi));renderer.render(scene,camera);if(health.alcohol&&!reduce){let ghost=$('doubleVision'),cx=ghost.getContext('2d');if(ghost.width!==renderer.domElement.width||ghost.height!==renderer.domElement.height){ghost.width=renderer.domElement.width;ghost.height=renderer.domElement.height}cx.clearRect(0,0,ghost.width,ghost.height);cx.drawImage(renderer.domElement,0,0);ghost.style.opacity=String(.12+.07*health.alcohol);ghost.style.transform='translate('+((5+health.alcohol*5)*Math.sin(simClock*1.3))+'px,'+(health.alcohol*3*Math.cos(simClock*1.7))+'px)';}else $('doubleVision').style.opacity='0';$('visionShade').style.opacity=String(reduce?0:Math.min(.70,healthEffect().vision*.55+health.alcohol*.075));renderer.domElement.style.filter=health.alcohol&&!reduce?'blur('+(health.alcohol*.65)+'px) saturate(.82)':'';
 }
 // Fallback: render the SAME world and camera in a simplified perspective view, never an overhead map.
 let swCache=null;
@@ -515,12 +524,12 @@ function makeSoftwareWorld(){
  }
  for(let z of [site.g0-.78,site.g1+.78]){let x=site.x1+.06;face([[x,1.28,z-.475],[x,1.28,z+.475],[x,1.755,z+.475],[x,1.755,z-.475]],'#efefe8');face([[x+.002,1.65,z-.475],[x+.002,1.65,z+.475],[x+.002,1.755,z+.475],[x+.002,1.755,z-.475]],'#176c49');for(let y of [1.43,1.52])line([x+.004,y,z-.33],[x+.004,y,z+.33],'#a3302c',.025)}
  const conePoints=[[outer-.32,front-.72],[workEnd-.32,front-.72],[left-.34,front-.72],[right+.34,front-.72],[right+.38,w+.55],[right+.38,returnEnd+.46],[workEnd-.30,returnEnd+.46],[outer-.32,returnEnd+.46]];
- for(let [x,z] of conePoints){face([[x-.14,.02,z-.07],[x+.14,.02,z-.07],[x,.44,z-.07]],'#ed6829');face([[x-.14,.02,z+.07],[x+.14,.02,z+.07],[x,.44,z+.07]],'#ed6829');line([x-.11,.25,z-.075],[x+.11,.25,z-.075],'#f1eee2',.055)}
- let xs=[outer,workEnd,workEnd+d.bay,workEnd+2*d.bay,workEnd+3*d.bay,left,l,r,right];
+ for(let [x,z] of conePoints){horizontal(x-.18,x+.18,z-.18,z+.18,.04,'#343638');for(let i=0;i<12;i++){let a=i*Math.PI/6,b=(i+1)*Math.PI/6;for(let [y0,y1,r0,r1,c] of [[.04,.235,.146,.105,'#ed6829'],[.235,.335,.105,.084,'#f1eee2'],[.335,.69,.084,.016,'#ed6829']])face([[x+r0*Math.cos(a),y0,z+r0*Math.sin(a)],[x+r0*Math.cos(b),y0,z+r0*Math.sin(b)],[x+r1*Math.cos(b),y1,z+r1*Math.sin(b)],[x+r1*Math.cos(a),y1,z+r1*Math.sin(a)]],c)}}
+ let swSwayBegin=list.length;let xs=[outer,workEnd,workEnd+d.bay,workEnd+2*d.bay,workEnd+3*d.bay,left,l,r,right];
  for(let x of xs)for(let z of [0,w,front]){if(z===front&&x<left)continue;line([x,.03,z],[x,top+1.05,z],'#829398',d.post);if(type==='Wedge')for(let y=.45;y<top+1;y+=.45)line([x-.043,y,z],[x+.043,y,z],'#4d6268',.065)}
- let solid=[[[blockMinX,0,blockMinZ],[blockMaxX,0,blockMinZ],[blockMaxX,top+1.7,blockMinZ],[blockMinX,top+1.7,blockMinZ]],[[blockMinX,0,blockMinZ],[blockMinX,0,blockMaxZ],[blockMinX,top+1.7,blockMaxZ],[blockMinX,top+1.7,blockMinZ]]];for(let a of solid)face(a,'#c3c1b6');
+ let swPostEnd=list.length;let solid=[[[blockMinX,0,blockMinZ],[blockMaxX,0,blockMinZ],[blockMaxX,top+1.7,blockMinZ],[blockMinX,top+1.7,blockMinZ]],[[blockMinX,0,blockMinZ],[blockMinX,0,blockMaxZ],[blockMinX,top+1.7,blockMaxZ],[blockMinX,top+1.7,blockMinZ]]];for(let a of solid)face(a,'#c3c1b6');
  for(let x=blockMinX+.7;x<blockMaxX-.5;x+=1.8)for(let y=.8;y<top+1;y+=1.92){face([[x-.48,y-.48,blockMinZ-.02],[x+.48,y-.48,blockMinZ-.02],[x+.48,y+.48,blockMinZ-.02],[x-.48,y+.48,blockMinZ-.02]],'#627e8f');line([x,y-.48,blockMinZ-.024],[x,y+.48,blockMinZ-.024],'#a3b5b9',.025)}
- for(let lev=1;lev<=3;lev++){let y=lev*d.h,xa=lev===2?r:left,xb=lev===2?right:l;
+ let swDeckBegin=list.length;for(let lev=1;lev<=levels;lev++){let y=lev*d.h,xa=lev===2?r:left,xb=lev===2?right:l;
   for(let j=0;j<xs.length-1;j++){let a=xs[j],b=xs[j+1];for(let zz=0;zz<w-.015;zz+=.5){let end=Math.min(w,zz+.5);if(floorRisk==='gap'&&lev===2&&Math.abs(a-workEnd)<.01&&zz===0){let h=hazardRect();horizontal(a+.005,h.x0,zz+.008,end-.008,y,'#a0afb2');horizontal(h.x1,b-.005,zz+.008,end-.008,y,'#a0afb2');continue}horizontal(a+.005,b-.005,zz+.008,end-.008,y+(floorRisk==='loose'&&lev===2&&Math.abs(a-workEnd)<.01&&zz===0?.045:0),wet()?'#829ca8':(j%2?'#a0afb2':'#aab7b8'));for(let x=a+.12;x<b-.05;x+=.15)line([x,y+.002,zz+.055],[x,y+.002,end-.055],'#72878b',.005)}
    let access=a>=xa-.009&&b<=xb+.009,hazard=lev===2&&a>=workEnd-.009&&b<=workEnd+d.bay+.009;if(!access&&!(hazard&&rail==='deck'))railSeg([a,0],[b,0],y);if(a>=workEnd)railSeg([a,w],[b,w],y);
    if(type==='Frame'&&b-a>1.2&&!(rail==='deck'&&lev===3&&a>=workEnd-.009&&b<=workEnd+d.bay+.009)){line([a,y-d.h+.12,0],[b,y-.12,0],'#60757c',.026);line([b,y-d.h+.12,0],[a,y-.12,0],'#60757c',.026)}}
@@ -532,7 +541,7 @@ function makeSoftwareWorld(){
   for(let sg of [-1,1]){let zz=st.z+sg*(d.tread*.5+.018);line([st.startX,st.y-.09,zz],[st.endX,st.y+hyp(st),zz],'#62757c',.062);for(let ht of (rail==='none'?[]:midrail?[.5,1]:[1])){if(st.i===1&&sg<0&&rail==='missing'){for(let [a,b] of [[0,.10],[.90,1]])line([st.startX+(st.endX-st.startX)*a,st.y+st.rise*a+ht,zz],[st.startX+(st.endX-st.startX)*b,st.y+st.rise*b+ht,zz],'#819398',.042)}else line([st.startX,st.y+ht,zz],[st.endX,st.y+st.rise+ht,zz],'#819398',.042)}for(let t of (rail==='none'?[]:[0,.5,1]))if(!(st.i===1&&sg<0&&rail==='missing'&&t===.5)){let x=st.startX+(st.endX-st.startX)*t,y=st.y+st.rise*t;line([x,y,zz],[x,y+1,zz],'#819398',.044)}}
  }
  if(obstacles){let a=obstacleRect();horizontal(a.x0,a.x1,a.z0,a.z1,a.y+.24,'#aa8457');face([[a.x0,a.y,a.z0],[a.x1,a.y,a.z0],[a.x1,a.y+.24,a.z0],[a.x0,a.y+.24,a.z0]],'#765737')}
- horizontal(dropPoint.x-.36,dropPoint.x+.36,dropPoint.z-.22,dropPoint.z+.22,dropPoint.y+.002,'#d9b04c');swCache=list
+ horizontal(dropPoint.x-.36,dropPoint.x+.36,dropPoint.z-.22,dropPoint.z+.22,dropPoint.y+.002,'#d9b04c');list.forEach((item,i)=>item.sway=i>=swSwayBegin&&i<swPostEnd||i>=swDeckBegin);swCache=list
 }
 function hyp(st){return st.rise-.09}
 function draw2(){
@@ -542,7 +551,7 @@ function draw2(){
  function cam(v){let x=v[0]-eye.x,y=v[1]-eye.y,z=v[2]-eye.z,a=x*ux+z*uz;return [-x*uz+z*ux,y*cp-a*sp,a*cp+y*sp]}
  const near=.065,queue=[];
  function clip(vs){let out=[];for(let i=0;i<vs.length;i++){let a=vs[i],b=vs[(i+1)%vs.length],aa=a[2]>near,bb=b[2]>near;if(aa)out.push(a);if(aa!==bb){let t=(near-a[2])/(b[2]-a[2]);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,near])}}return out}
- for(let q of swCache){let v=q.v.map(cam),isLine=v.length===2;if(isLine){if(v[0][2]<near&&v[1][2]<near)continue;if(v[0][2]<near||v[1][2]<near){let i=v[0][2]<near?0:1,j=1-i,t=(near-v[i][2])/(v[j][2]-v[i][2]);v[i]=[v[i][0]+(v[j][0]-v[i][0])*t,v[i][1]+(v[j][1]-v[i][1])*t,near]}}else {v=clip(v);if(v.length<3)continue}let depth=v.reduce((a,b)=>a+b[2],0)/v.length;if(depth>40)continue;queue.push({q,v,depth,isLine})}
+ for(let q of swCache){let v=q.v.map(p=>cam(q.sway&&wind==='strong'&&!reduce?[p[0]+p[1]*.005*Math.sin(simClock*1.7),p[1],p[2]+p[1]*.004*Math.sin(simClock*2.05)]:p)),isLine=v.length===2;if(isLine){if(v[0][2]<near&&v[1][2]<near)continue;if(v[0][2]<near||v[1][2]<near){let i=v[0][2]<near?0:1,j=1-i,t=(near-v[i][2])/(v[j][2]-v[i][2]);v[i]=[v[i][0]+(v[j][0]-v[i][0])*t,v[i][1]+(v[j][1]-v[i][1])*t,near]}}else {v=clip(v);if(v.length<3)continue}let depth=v.reduce((a,b)=>a+b[2],0)/v.length;if(depth>40)continue;queue.push({q,v,depth,isLine})}
  queue.sort((a,b)=>(b.q.ground?1:0)-(a.q.ground?1:0)||b.depth-a.depth);for(let {q,v,depth,isLine} of queue){ctx.beginPath();for(let i=0;i<v.length;i++){let s=v[i],x=cx+s[0]*f/s[2],y=cy-s[1]*f/s[2];i?ctx.lineTo(x,y):ctx.moveTo(x,y)}if(isLine){ctx.strokeStyle=q.c;ctx.lineWidth=clamp(q.width*f/Math.max(near,depth),.65,32);ctx.lineCap='round';ctx.stroke()}else{ctx.fillStyle=q.c;ctx.closePath();ctx.fill()}}
  // Visible first-person load stays low/close or shifts toward the selected hand.
  if(held&&!fall){let gp=grips[grip],spc=loads[load],xx=cx+gp.x*f*.9,yy=cy+(1.6-gp.y)*f*.90,ww=Math.min(W*.80,spc.width*f/.70),hh=Math.min(H*.58,spc.height*f/.70);ctx.fillStyle='#9b7750';ctx.fillRect(xx-ww/2,yy-hh/2,ww,hh);ctx.strokeStyle='#634a38';ctx.lineWidth=3;ctx.strokeRect(xx-ww/2,yy-hh/2,ww,hh);for(let sx of [-.32,.32]){ctx.fillStyle='#303a3c';ctx.fillRect(xx+ww*sx-2,yy-hh/2,5,hh)}}
@@ -551,10 +560,13 @@ function draw2(){
 function onKey(e,on){let raw=e.key.toLowerCase(),map={arrowup:'w',arrowdown:'s',arrowleft:'tl',arrowright:'tr'},k=map[raw]||raw;if(!active||fall)return;if(raw===' '){if(on){halt()}e.preventDefault();return}if(!['w','s','a','d','q','e','tl','tr','shift','c','f'].includes(k))return;e.preventDefault();if(on)keys.add(k);else keys.delete(k)}
 window.addEventListener('keydown',e=>onKey(e,true));window.addEventListener('keyup',e=>onKey(e,false));window.addEventListener('blur',halt);document.addEventListener('visibilitychange',()=>{if(document.hidden)halt()});
 for(let b of document.querySelectorAll('#pad button')){let k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(k);b.classList.add('on')});for(let event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>{keys.delete(k);b.classList.remove('on')})}
+function updateSway(){if(!swayGroup)return;let a=wind==='strong'&&!reduce?.005:0;swayGroup.rotation.set(a*Math.sin(simClock*2.05),0,a*.72*Math.sin(simClock*1.7+.6));swayGroup.updateMatrixWorld(true)}
+function hookAtRay(ray){if(!render3||!active||fall||experimentReady||harness==='none')return false;let best=null;for(let r of railTargets){if(!r.group.visible)continue;let a=new T.Vector3(...r.a).applyMatrix4(r.group.matrixWorld),b=new T.Vector3(...r.b).applyMatrix4(r.group.matrixWorld),q=new T.Vector3(),p=new T.Vector3();let d=ray.distanceSqToSegment(a,b,p,q),dist=p.distanceTo(ray.origin);if(d<.011&&dist<2.1&&Math.abs(q.y-player.y)<1.8&&(!best||dist<best.dist)){best={q,dist}}}if(!best)return false;if(anchorPoint&&new T.Vector3(anchorPoint.x,anchorPoint.y,anchorPoint.z).distanceTo(best.q)<.20){anchorPoint=null;harness='loose'}else{anchorPoint={x:best.q.x,y:best.q.y,z:best.q.z,verified:false};harness='linked'}updateHUD();return true}
+function updateHook(){if(!render3)return;if(!hookVisual){hookVisual=new T.Group();scene.add(hookVisual);let ring=new T.Mesh(new T.TorusGeometry(.055,.012,8,20),new T.MeshStandardMaterial({color:0xf0ba36,metalness:.6,roughness:.32}));ring.rotation.y=Math.PI/2;hookVisual.add(ring);let line=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),new T.LineBasicMaterial({color:0xe4ad34}));hookVisual.add(line)}let a=fall?.anchor||anchorPoint;hookVisual.visible=!!a&&harness==='linked';if(!hookVisual.visible)return;let p=fall?fall.visual:player,ring=hookVisual.children[0];ring.position.set(a.x,a.y,a.z);let line=hookVisual.children[1],v=line.geometry.attributes.position;v.setXYZ(0,a.x,a.y,a.z);v.setXYZ(1,p.x,p.y+(lessonMode==='belt'?.90:1.35),p.z);v.needsUpdate=true;line.frustumCulled=false;}
 let lookDrag=null;const backdrop=$('view');
-backdrop.addEventListener('pointerdown',e=>{if(!active||fall||vrMode!=='none'||e.target.tagName!=='CANVAS')return;lookDrag={id:e.pointerId,x:e.clientX,y:e.clientY};e.target.setPointerCapture?.(e.pointerId);e.preventDefault()});
-backdrop.addEventListener('pointermove',e=>{if(!active||fall||!lookDrag||lookDrag.id!==e.pointerId)return;let dx=e.clientX-lookDrag.x,dy=e.clientY-lookDrag.y;lookDrag.x=e.clientX;lookDrag.y=e.clientY;lookYaw+=dx*.0045;lookPitch=clamp(lookPitch-dy*.0042,-1.40,1.32)});
-for(let event of ['pointerup','pointercancel','lostpointercapture'])backdrop.addEventListener(event,()=>{lookDrag=null});
+backdrop.addEventListener('pointerdown',e=>{if(!active||fall||vrMode!=='none'||e.target.tagName!=='CANVAS')return;lookDrag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false};e.target.setPointerCapture?.(e.pointerId);e.preventDefault()});
+backdrop.addEventListener('pointermove',e=>{if(!active||fall||!lookDrag||lookDrag.id!==e.pointerId)return;let dx=e.clientX-lookDrag.x,dy=e.clientY-lookDrag.y;if(Math.hypot(e.clientX-lookDrag.startX,e.clientY-lookDrag.startY)>5)lookDrag.moved=true;lookDrag.x=e.clientX;lookDrag.y=e.clientY;lookYaw+=dx*.0045;lookPitch=clamp(lookPitch-dy*.0042,-1.40,1.32)});
+backdrop.addEventListener('pointerup',e=>{if(lookDrag&&!lookDrag.moved&&render3){let rc=renderer.domElement.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((e.clientX-rc.left)/rc.width*2-1,1-(e.clientY-rc.top)/rc.height*2),camera);hookAtRay(ray.ray)}lookDrag=null});for(let event of ['pointercancel','lostpointercapture'])backdrop.addEventListener(event,()=>{lookDrag=null});
 $('menu').onclick=menu;$('back').onclick=goBack;$('interact').onclick=handleInteract;$('stop').onclick=()=>{if(fall)return;finish('運搬を中止・報告','危険に気づいて運搬を中止する判断は、実作業でも重要です。責任者へ状況を報告し、安全な方法を検討しましょう。')};
 $('reset').onclick=()=>{if(!fall)start(load)};$('phone').onclick=phone;$('quest').onclick=quest;$('vrclose').onclick=exitVR;$('vrcenter').onclick=()=>{sensorZero=null;vrTravel=false};$('vrstop').onclick=halt;$('vrrun').onclick=()=>{vrRun=!vrRun;$('vrrun').textContent=vrRun?'走行中':'走行切替'};
 // Immersive WebXR and phone stereoscopic mode. Both suppress artificial camera roll.
@@ -574,10 +586,10 @@ function makeVR(){
 }
 function vrUI(){
  let state=currentPoint(),value=Math.round(Math.abs(balance)*100),status=nearDrop()&&held?'荷受け場所':Math.abs(balance)>.67?'ふらつき注意':state.stair?'階段を昇降中':state.level?state.level+'層の作業床':'地上・自由移動';
- let token=[Math.floor(state.y*10),value,held,vrMode,vrTravel,vrRun,vrCrouch,vrHover,Math.floor(vrDwell*5),status].join('|');if(token===lastPanel)return;lastPanel=token;
- let c=vrCtx;c.clearRect(0,0,768,384);c.fillStyle='rgba(12,37,48,.94)';c.fillRect(0,0,768,384);c.strokeStyle='#d3e5e8';c.lineWidth=4;c.strokeRect(2,2,764,380);c.fillStyle='#fbd284';c.font='bold 30px sans-serif';c.textAlign='left';c.fillText('高さ '+state.y.toFixed(2)+' / '+topHeight().toFixed(2)+' m',26,42);c.fillStyle='#f2f8fa';c.font='24px sans-serif';c.fillText(status,26,78);c.fillStyle='#8fbdd0';c.font='19px sans-serif';c.fillText(done?'荷下ろし済み・空荷':held?loads[load].name+' '+weight+' kg':'空荷',26,110);c.fillText('左右バランス（模式）',455,42);
+ let token=[Math.floor(state.y*10),Math.ceil(remaining),experimentReady,value,held,vrMode,vrTravel,vrRun,vrCrouch,vrHover,Math.floor(vrDwell*5),status].join('|');if(token===lastPanel)return;lastPanel=token;
+ let c=vrCtx;c.clearRect(0,0,768,384);c.fillStyle='rgba(12,37,48,.94)';c.fillRect(0,0,768,384);c.strokeStyle='#d3e5e8';c.lineWidth=4;c.strokeRect(2,2,764,380);c.fillStyle='#fbd284';c.font='bold 30px sans-serif';c.textAlign='left';c.fillText('高さ '+state.y.toFixed(2)+' / '+topHeight().toFixed(2)+' m',26,42);c.fillStyle='#f2f8fa';c.font='24px sans-serif';c.fillText(lessonMode==='timed'?'残り '+Math.ceil(remaining)+' 秒 '+status:status,26,78);c.fillStyle='#8fbdd0';c.font='19px sans-serif';c.fillText(done?'荷下ろし済み・空荷':held?loads[load].name+' '+weight+' kg':'空荷',26,110);c.fillText('左右バランス（模式）',455,42);
  const gx=455,gy=58,gw=270;for(let [start,end,col] of [[0,.17,'#bf5a4e'],[.17,.34,'#b38b47'],[.34,.66,'#508e76'],[.66,.83,'#b38b47'],[.83,1,'#bf5a4e']]){c.fillStyle=col;c.fillRect(gx+gw*start,gy,gw*(end-start),18)}c.fillStyle='white';c.fillRect(gx+gw*(.5+balance*.48)-3,gy-3,6,24);
- const labels={action:nearDrop()&&held?'荷下ろし':visited.has(3)&&state.y<.01&&!held?'往復終了':'荷受け場所へ',travel:vrTravel?'停止':'前進',report:'中止・報告',left:'左補正',right:'右補正',exit:'VR終了',run:vrRun?'走行中':'走行切替',crouch:vrCrouch?'しゃがみ中':'しゃがむ'};
+ const labels={action:experimentReady?'落下実験開始':nearDrop()&&held?'荷下ろし':visited.has(levels)&&state.y<.01&&!held?'往復終了':'荷受け場所へ',travel:vrTravel?'停止':'前進',report:'中止・報告',left:'左補正',right:'右補正',exit:'VR終了',run:vrRun?'走行中':'走行切替',crouch:vrCrouch?'しゃがみ中':'しゃがむ'};
  for(let [id,col,row] of vrActions){let x=18+col*184,y=133+row*102,w=174,h=88,selected=vrHover===id;c.fillStyle=selected?'#a56d2b':'#275063';c.fillRect(x,y,w,h);c.strokeStyle=selected?'#ffe1a0':'#7294a6';c.lineWidth=3;c.strokeRect(x,y,w,h);c.fillStyle='#ffffff';c.font='bold 20px sans-serif';c.textAlign='center';c.fillText(labels[id],x+w/2,y+51);if(selected){c.fillStyle='#ffcb67';c.fillRect(x+2,y+h-8,(w-4)*Math.min(1,vrDwell/1.05),6)}}
  c.font='19px sans-serif';c.textAlign='center';c.fillStyle='#d6e9ee';c.fillText(vrMode==='quest'?'左スティック移動／右スティック旋回／トリガー操作':'見る方向に移動・ボタンを約1秒見つめると選択',384,366);vrTexture.needsUpdate=true
 }
@@ -606,7 +618,7 @@ function updateVRInput(dt){
    trig=trig||!!gp.buttons?.[0]?.pressed;cancel=cancel||!!gp.buttons?.[1]?.pressed
   }
   if(Math.abs(turn)>.58&&!turnLatch){lookYaw+=Math.sign(turn)*Math.PI/6;turnLatch=true}else if(Math.abs(turn)<.25)turnLatch=false;
-  if(trig&&!lastTrigger){if(vrHover)vrAction(vrHover);else if(nearDrop()&&held||visited.has(3)&&player.y<.01&&!held)handleInteract();else vrTravel=!vrTravel}
+  if(trig&&!lastTrigger){if(vrHover)vrAction(vrHover);else if(experimentReady||nearDrop()&&held||visited.has(levels)&&player.y<.01&&!held)handleInteract();else {let c=renderer.xr.getCamera(),o=new T.Vector3(),d=new T.Vector3();c.getWorldPosition(o);c.getWorldDirection(d);if(!hookAtRay(new T.Ray(o,d)))vrTravel=!vrTravel}}
   if(cancel&&!lastCancel){vrTravel=false;keys.clear()};lastTrigger=trig;lastCancel=cancel;
  }
  if(vrMode==='phone')for(let gp of (navigator.getGamepads?.()||[])){if(!gp)continue;const x=gp.axes[0]||0,y=gp.axes[1]||0;if(y<-.3)vrInput.add('w');else if(y>.3)vrInput.add('s');if(x<-.3)vrInput.add('a');else if(x>.3)vrInput.add('d');if(gp.buttons?.[3]?.pressed||gp.buttons?.[10]?.pressed)vrInput.add('shift');let push=!!gp.buttons?.[0]?.pressed;if(push&&!lastTrigger){if(nearDrop()&&held)handleInteract();else vrTravel=!vrTravel}lastTrigger=push}
@@ -645,6 +657,6 @@ function drawVR(dt,p,ux,uz){
  camera.position.set(0,1.60,0);if(sensor){let q=rawSensor();if(!sensorZero)sensorZero=q.clone().invert();camera.quaternion.copy(sensorZero).multiply(q)}else camera.quaternion.identity();
  camera.updateMatrixWorld(true);scene.updateMatrixWorld(true);gaze(dt);if(vrMode==='phone')renderStereo()
 }
-function frame(t){let dt=clamp((t-last)/1000,0,.05);last=t;updateVRInput(dt);simulate(dt);if(render3)draw3(dt);else{$('visionShade').style.opacity=String(reduce?0:Math.min(.65,healthEffect().vision*.55));draw2();requestAnimationFrame(frame)}}
+function frame(t){let dt=clamp((t-last)/1000,0,.05);last=t;updateVRInput(dt);simulate(dt);if(render3)draw3(dt);else{$('visionShade').style.opacity=String(reduce?0:Math.min(.65,healthEffect().vision*.55));draw2();let alc=health.alcohol&&!reduce&&!fall;diagram.style.filter=alc?'blur('+(health.alcohol*.65)+'px)':'';let ghost=$('doubleVision');if(alc){if(ghost.width!==diagram.width||ghost.height!==diagram.height){ghost.width=diagram.width;ghost.height=diagram.height}let cx=ghost.getContext('2d');cx.clearRect(0,0,ghost.width,ghost.height);cx.drawImage(diagram,0,0);ghost.style.opacity=String(.12+.07*health.alcohol);ghost.style.transform='translate('+((5+health.alcohol*5)*Math.sin(simClock*1.3))+'px,'+(health.alcohol*3*Math.cos(simClock*1.7))+'px)'}else ghost.style.opacity='0';requestAnimationFrame(frame)}}
 setup3();resize();window.addEventListener('resize',resize);start('empty');if(render3)renderer.setAnimationLoop(frame);else requestAnimationFrame(frame)
 })();
