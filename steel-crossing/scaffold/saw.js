@@ -26,6 +26,7 @@ function drop(i,o){if(!state.holding||state.job!==i||state.phase!=='prepare')ret
 function supportCandidates(i){return state.objects.map((o,j)=>({j,y:top(j)})).filter(a=>a.j!==i&&(i===4?a.j<4:i>=2&&i<4?a.j<2:false))}
 function dropAt(x,z){let i=state.job,o={x,z,y:0,yaw:pose(i).yaw};for(let a of supportCandidates(i))if(a.y>o.y&&overlap(i,o,a.j,pose(a.j)))o.y=a.y;return o}
 function frontPlace(){const a=vrMode==='none'?viewYaw:0;return dropAt(state.x+Math.sin(a)*.9,state.z-Math.cos(a)*.9)}
+function nextCarryJob(){return state.phase==='prepare'&&!state.holding?nextGuideJob():undefined}
 function nextGuideJob(){return state.holding?state.job:[0,1,2,3,4].find(i=>!state.done.includes(i))}
 function guidePose(i){if(i===undefined)return null;if(i<2){let j=1-i;if(state.done.includes(j)){let q=pose(j),[x,z]=worldPoint(q,i===0?-1.10:1.10,0);return {x,z,y:0,yaw:q.yaw}}return {x:i===0?-.55:.55,z:.18,y:0,yaw:0}}
  if(i<4){let j=i-2;if(!state.done.includes(j))return null;let q=pose(j);return {x:q.x,z:q.z,y:top(j),yaw:q.yaw}}
@@ -121,7 +122,7 @@ function refresh(){
  $('guideStatus').textContent=pre?(g?g.label+'：'+distance(g.o.x,g.o.z).toFixed(1)+' m ／ '+surfaceName(g.i,g.o):state.guide?(held?'先に下の支持材を配置するか、任意の場所に置いてください。':'配置確認へ'):'自由配置'):p==='tool'?'黄色枠の工具をクリック':p==='position'?'黄色枠・開始位置に置く':'';
  $('placeStatus').hidden=!held;$('placeStatus').textContent=held?(why?'× '+why:'○ 配置可能：'+surfaceName(state.job,preview)):'';
  $('placeStatus').style.color=why?'#ffada8':'#86ffd6';
- $('hint').textContent=msgT>0?msg:pre?(state.holding?'置きたい床・作業台をクリック。Q/Rで回転できます。':'資材を直接クリック。配置が終わったら「配置を確認」。'):({mark:'教材の指定寸法を確認して墨を付けます。',fix:'材料がずれないように仮想固定します。',check:'点検項目を確認してから工具台へ。',tool:'工具台の丸のこ本体をクリックして持ち上げる。',position:'黄色い開始位置をクリックして丸のこを置く。',cut:'丸のこをドラッグして墨線に沿って動かす。離すと停止。',finish:'停止を確認し、結果を表示します。',result:''})[p];
+ $('hint').textContent=msgT>0?msg:pre?(state.holding?'置きたい床・作業台をクリック。Q/Rで回転できます。':'黄色く光る資材を直接クリック。配置が終わったら「配置を確認」。'):({mark:'教材の指定寸法を確認して墨を付けます。',fix:'材料がずれないように仮想固定します。',check:'点検項目を確認してから工具台へ。',tool:'工具台の丸のこ本体をクリックして持ち上げる。',position:'黄色い開始位置をクリックして丸のこを置く。',cut:'丸のこをドラッグして墨線に沿って動かす。離すと停止。',finish:'停止を確認し、結果を表示します。',result:''})[p];
 }
 // Original seamless material maps. Distances below are in model metres.
 const materialMaps={};
@@ -203,7 +204,21 @@ function stand(g){box(g,.78,.045,1.12,0,.715,0,mats.wood);for(let s of [-1,1])fo
 function bearer(g){box(g,.14,.055,.94,0,.0275,0,mats.wood)}
 function plywood(g,w,h,d){if(h>=.025){box(g,w,h,d,0,h/2,0,mats.wood);return}let geo=new T.BoxGeometry(w,h,d);metricUV(geo,mats.ply,w,h,d);let uv=geo.attributes.uv,normal=geo.attributes.normal;for(let i=0;i<uv.count;i++)if(Math.abs(normal.getY(i))<.9)uv.setXY(i,uv.getX(i),uv.getY(i)*(.8/.012));let o=new T.Mesh(geo,[mats.layer,mats.layer,mats.ply,mats.ply,mats.layer,mats.layer]);o.position.y=h/2;o.castShadow=o.receiveShadow=true;g.add(o)}
 function stock(g){let d=dim();plywood(g,d.w,d.h,d.d)}
-function rebuildItems(){for(let o of items)scene.remove(o);items=[];for(let j of JOBS){let g=group(scene);if(j.type==='stand')stand(g);else if(j.type==='bearer')bearer(g);else stock(g);items.push(g)}
+// Inverted hulls follow the actual geometry, rather than highlighting its placement footprint.
+let carryOutlineMat,carryOutlineSets=[];
+function attachCarryOutline(root){
+ if(!carryOutlineMat)carryOutlineMat=new T.MeshBasicMaterial({color:0xffe52d,side:T.BackSide,toneMapped:false,depthWrite:false});
+ const meshes=[];root.traverse(o=>{if(o.isMesh)meshes.push(o)});
+ return meshes.map(o=>{o.geometry.computeBoundingBox();const size=o.geometry.boundingBox.getSize(new T.Vector3());
+  const rim=new T.Mesh(o.geometry,carryOutlineMat);rim.name='carry target outline';rim.visible=false;rim.raycast=()=>{};rim.castShadow=rim.receiveShadow=false;
+  rim.userData.size=size;rim.scale.set(1+.024/Math.max(.008,size.x),1+.024/Math.max(.008,size.y),1+.024/Math.max(.008,size.z));rim.renderOrder=2;o.add(rim);return rim});
+}
+function updateCarryOutline(){
+ const active=nextCarryJob(),pulse=.5+.5*Math.sin(performance.now()*.003);
+ if(carryOutlineMat)carryOutlineMat.color.setRGB(1,.70+.23*pulse,.018+.035*pulse);
+ carryOutlineSets.forEach((set,i)=>set.forEach(rim=>{rim.visible=i===active;if(rim.visible){let d=.020+.009*pulse,v=rim.userData.size;rim.scale.set(1+d/Math.max(.008,v.x),1+d/Math.max(.008,v.y),1+d/Math.max(.008,v.z))}}));
+}
+function rebuildItems(){for(let o of items)scene.remove(o);items=[];carryOutlineSets=[];for(let j of JOBS){let g=group(scene);if(j.type==='stand')stand(g);else if(j.type==='bearer')bearer(g);else stock(g);items.push(g);carryOutlineSets.push(attachCarryOutline(g))}
  for(let g of parts)scene.remove(g);parts=[];let d=dim();for(let s of [-1,1]){let g=group(scene);plywood(g,d.w/2-.002,d.h,d.d);g.position.x=s*d.w/4;g.visible=false;parts.push(g)}
 }
 // HS631D is a dimensional and component reference, not a manufacturer CAD model.
@@ -325,6 +340,7 @@ function updateScene(dt){
  let p=state.phase,pre=p==='prepare',d=dim(),board=pose(4),stockTop=board.y+d.h;
  const at=(o,x,y,z,yaw=0)=>{let [X,Z]=worldPoint(board,x,z);o.position.set(X,y,Z);o.rotation.y=board.yaw+yaw};
  items.forEach((g,i)=>{let o=pose(i),held=pre&&state.job===i&&state.holding;g.visible=!(i===4&&state.progress===1&&['finish','result'].includes(state.phase));if(held){let a=vrMode==='none'?viewYaw:0;g.position.set(state.x+Math.sin(a)*.68,i<2?.15:.85,state.z-Math.cos(a)*.68);g.rotation.set(i===4?.04:0,o.yaw,0)}else{g.position.set(o.x,o.y,o.z);g.rotation.set(0,o.yaw,0)}});
+ updateCarryOutline();
  guideFrame.visible=guideSprite.visible=previewFrame.visible=false;let g=guideInfo();if(g)showGuideFrame(g.o,g.D.w,g.D.d,g.label);else if(p==='tool')showGuideFrame(STATION,.42,.40,'丸のこを持つ');else if(p==='position'){let [x,z]=worldPoint(board,0,startZ());showGuideFrame({x,z,y:stockTop,yaw:board.yaw},.23,.23,'ここに丸のこを置く')}targetMark.visible=pre&&state.holding;pickMark.visible=false;if(targetMark.visible){let o=placementPreview||frontPlace(),D=config(state.job);targetMark.position.set(o.x,o.y+.008,o.z);targetMark.rotation.y=o.yaw;targetMark.scale.set(D.w/.92,1,D.d/1.15);targetMark.material.color.set(validPlace(state.job,o)?0xd85543:0x65d3ab);targetMark.material.opacity=.24;previewFrame.visible=true;previewFrame.position.set(o.x,o.y+.027,o.z);previewFrame.rotation.y=o.yaw;previewFrame.scale.set(D.w+.025,1,D.d+.025);previewFrame.children.forEach(v=>v.material.color.set(validPlace(state.job,o)?0xff514d:0x44f2b4))}
  for(let [i,g] of parts.entries()){g.visible=state.progress===1&&['finish','result'].includes(state.phase);at(g,(i===0?-1:1)*(d.w/4+.007),board.y,0)}
  ink.visible=state.marked&&state.progress<1;at(ink,0,stockTop+.001,0);ink.scale.z=d.d/.90;
@@ -349,6 +365,8 @@ function draw2(){let W=canvas.width,H=canvas.height,pre=state.phase==='prepare',
  for(let {o,i} of order){let hold=pre&&state.holding&&state.job===i,D=config(i);if(hold)o={...o,x:state.x+Math.sin(viewYaw)*.68,z:state.z-Math.cos(viewYaw)*.68};rect(o,D.w,D.d,i<2?'#8c9a90':i<4?'#9b6637':'#d4ae76');if(i<2)rect(o,D.w*.88,D.d*.91,'#c5b594');if(pre)label(JOBS[i].name,o.x,o.z+.17,hold?'#fff5c9':'#233944')}
  rect(STATION,.87,.69,'#ad9068');if(!state.sawHeld){rect(STATION,.32,.34,'#687b80');rect({...STATION,x:STATION.x-.07},.18,.23,'#296c55');label('丸のこ',STATION.x,STATION.z+.32);if(state.phase==='tool')outline(STATION,.40,.38,'#ffe066','丸のこを持つ')}
  function outline(o,w,d,c,t){ctx.save();ctx.translate(X(o.x),Z(o.z));ctx.rotate(-o.yaw);ctx.strokeStyle=c;ctx.lineWidth=3;ctx.setLineDash([8,5]);ctx.strokeRect(-Math.max(w*s/2,7),-Math.max(d*s/2,7),Math.max(w*s,14),Math.max(d*s,14));ctx.restore();if(t){ctx.fillStyle='#203c47';let L=Math.max(94,t.length*13);ctx.fillRect(X(o.x)-L/2,Z(o.z)-Math.max(d*s/2,7)-22,L,20);label(t,o.x,o.z-(Math.max(d*s/2,7)+7)/s,c)}}
+ const active=nextCarryJob();if(active!==undefined){let o=pose(active),D=config(active),pulse=.5+.5*Math.sin(performance.now()*.003);
+ ctx.save();ctx.translate(X(o.x),Z(o.z));ctx.rotate(-o.yaw);ctx.setLineDash([]);ctx.strokeStyle='#ffed35';ctx.shadowColor='#ffe000';ctx.shadowBlur=9+8*pulse;ctx.lineWidth=3.5+pulse;ctx.strokeRect(-D.w*s/2-2,-D.d*s/2-2,D.w*s+4,D.d*s+4);ctx.restore()}
  let guide=guideInfo();if(guide)outline(guide.o,guide.D.w+.08,guide.D.d+.08,'#ffe066',guide.label);
  if(pre&&state.holding){let o=placementPreview||frontPlace(),D=config(state.job);outline(o,D.w,D.d,validPlace(state.job,o)?'#ff5b54':'#58ffd1','');ctx.globalAlpha=.30;rect(o,D.w,D.d,validPlace(state.job,o)?'#dc5849':'#4ad2a2');ctx.globalAlpha=1}
  if(pre){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(X(state.x),Z(state.z),7,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f9d675';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(X(state.x),Z(state.z));ctx.lineTo(X(state.x+Math.sin(viewYaw)*.34),Z(state.z-Math.cos(viewYaw)*.34));ctx.stroke();label('自分',state.x,state.z+.25,'#fff')}
