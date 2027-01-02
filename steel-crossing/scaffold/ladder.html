@@ -13,16 +13,16 @@ body.phone-vr header,body.phone-vr #hud,body.phone-vr #actions,body.phone-vr #ms
 body.phone-vr #world::after{content:'';position:absolute;left:50%;top:0;bottom:0;width:1px;background:#172e3d;pointer-events:none;z-index:3}
 @media(max-width:760px){#vrOptions{gap:3px;padding-top:4px}#vrOptions p{display:none}}
 </style></head><body>
-<header><div><h1>脚立・塗装作業体験 Ver.2</h1><small id="renderStatus">建設安全教育</small></div><nav><button id="reset">やり直す</button><a class="button" href="./carry.html?v=9-20270102">足場体験</a><a class="button" href="../../polytech-bunjo-walk/#map">分譲地へ</a></nav></header>
+<header><div><h1>脚立・塗装作業体験 Ver.3</h1><small id="renderStatus">建設安全教育</small></div><nav><button id="reset">やり直す</button><a class="button" href="./carry.html?v=9-20270102">足場体験</a><a class="button" href="../../polytech-bunjo-walk/#map">分譲地へ</a></nav></header>
 <div id="world"><canvas id="fallback" aria-label="脚立と塗装範囲の簡易表示"></canvas><div id="shade"></div></div>
-<aside id="hud"><h2 id="phase">脚立の設置</h2><p class="tag" id="target"></p><p>全体の塗装率</p><strong id="coverage">0%</strong><div class="bar"><i id="paintProgress"></i></div><p>姿勢の不安定さ（模式）</p><div class="bar risk"><i id="risk"></i></div><p id="positionText"></p><p id="postureText"></p><p id="status"></p></aside>
+<aside id="hud"><h2 id="phase">脚立を取りに行く</h2><p class="tag" id="target"></p><p>全体の塗装率</p><strong id="coverage">0%</strong><div class="bar"><i id="paintProgress"></i></div><p>姿勢の不安定さ（模式）</p><div class="bar risk"><i id="risk"></i></div><p id="positionText"></p><p id="postureText"></p><p id="status"></p></aside>
 <aside id="actions">
 <label>体験姿勢<select id="posture"><option value="normal">片側に立つ（比較用）</option><option value="straddle">またがる（不安全行動）</option></select></label>
 <label>塗料の色<select id="color"><option value="#7eaaa0">緑系</option><option value="#6b97c1">青系</option><option value="#d2a064">黄土系</option></select></label>
-<div id="positions" aria-label="脚立設置位置"><button data-pos="0">A</button><button data-pos="1">B</button><button data-pos="2">C</button></div>
+<p id="distanceText" class="help"></p><div id="positions" aria-label="歩行操作"><button data-walk="left">← 左</button><button data-walk="forward">↑ 前</button><button data-walk="right">右 →</button><button data-walk="back" style="grid-column:2">↓ 後</button></div>
 <div id="checks" hidden><label><input id="lock" type="checkbox">開き止め確認</label><label><input id="feet" type="checkbox">水平・脚部確認</label><label><input id="area" type="checkbox">周囲確認</label></div>
-<button class="primary" id="action">指定位置に設置</button><button id="view">姿勢確認：外部視点</button><button id="stop">中止・報告</button><div id="vrOptions"><button id="phoneVR" disabled>スマホVR（横向き）</button><button id="questVR" disabled>Meta Quest VR</button><p class="help" id="vrStatus">VRは座位で使用。右側の操作パネルで選択します。</p></div><button id="safe" hidden>危険に気づいた：降りる</button>
-<div id="warning" hidden>またがりは事故状況の仮想再現です。実際の作業では行いません。</div><p class="help">床の設置位置をクリック。昇ったら塗装範囲を押しながらなぞる。外部視点で脚立と作業姿勢を確認できます。</p>
+<button class="primary" id="action">脚立を持つ</button><button id="view">姿勢確認：外部視点</button><button id="stop">中止・報告</button><div id="vrOptions"><button id="phoneVR" disabled>スマホVR（横向き）</button><button id="questVR" disabled>Meta Quest VR</button><p class="help" id="vrStatus">VRは座位で使用。右側の操作パネルで選択します。</p></div><button id="safe" hidden>危険に気づいた：降りる</button>
+<div id="warning" hidden>またがりは事故状況の仮想再現です。実際の作業では行いません。</div><p class="help">矢印・WASDで歩く / Eで持つ・設置。画面をドラッグして視点を調整。脚立に近づき、持って黄色い位置へ運ぶ。昇ったら壁をなぞって塗装。</p>
 </aside><div id="msg" role="status" aria-live="polite"></div>
 <div id="vrbar" hidden><button id="vrCenter">視点調整</button><button id="vrExit">VR終了</button></div><section id="result" hidden><article><h2 id="resultTitle"></h2><p id="resultText"></p><p id="resultStats"></p><p class="help">教育用の模式的な体験です。脚立使用の可否は現場の作業計画・器具の取扱説明書・安全対策に基づき判断します。<a href="https://www.mhlw.go.jp/new-info/kobetu/roudou/gyousei/anzen/dl/170322-1.pdf" target="_blank" rel="noopener">厚生労働省：はしご・脚立の墜落・転落防止</a></p><button class="primary" id="retry">もう一度体験</button><button id="compare">姿勢を変えて比較</button></article></section>
-<script src="../../three.min.js"></script><script src="ladder.js?v=2-20270102"></script></body></html>
+<script src="../../three.min.js"></script><script src="ladder.js?v=3-20270102"></script></body></html>
